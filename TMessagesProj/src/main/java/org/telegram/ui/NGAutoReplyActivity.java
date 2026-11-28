@@ -52,6 +52,7 @@ import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.nayagram.platform.ui.NGAdaptiveLayout;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.BulletinFactory;
 import org.telegram.ui.Components.EditTextCaption;
@@ -182,11 +183,13 @@ public class NGAutoReplyActivity extends BaseFragment {
 
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(AndroidUtilities.dp(14), AndroidUtilities.dp(10), AndroidUtilities.dp(14), AndroidUtilities.dp(28));
-        scrollView.addView(column, new ScrollView.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-        ));
+        scrollView.addView(
+                NGAdaptiveLayout.createCenteredPageWrapper(context, column, 640, 14, 10, 28),
+                new ScrollView.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+        );
 
         // 1. Private Inbox Auto Answer Card (strictly 1-on-1 private human chats only;
         //    group/channel toggle & Telegram Business Cloud Away removed permanently)
@@ -591,7 +594,7 @@ public class NGAutoReplyActivity extends BaseFragment {
         tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12f);
         tv.setTypeface(AndroidUtilities.bold());
         tv.setTextColor(isDark ? 0xFFF1F5F9 : color);
-        tv.setSingleLine(true);
+        NGAdaptiveLayout.makeAdaptiveButton(tv);
         tile.addView(tv);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);

@@ -78,8 +78,10 @@ public class NayaAboutActivity extends BaseFragment {
 
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(6), AndroidUtilities.dp(16), AndroidUtilities.dp(40));
-        scroll.addView(root, LayoutHelper.createScroll(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP));
+        scroll.addView(
+                NGAdaptiveLayout.createCenteredPageWrapper(context, root, 640, 16, 6, 40),
+                LayoutHelper.createScroll(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP)
+        );
 
         // ════════ HERO ════════
         FrameLayout heroFrame = new FrameLayout(context);

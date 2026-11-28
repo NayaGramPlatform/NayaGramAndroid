@@ -33,6 +33,7 @@ import org.telegram.tgnet.ConnectionsManager;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
+import org.nayagram.platform.ui.NGAdaptiveLayout;
 import org.telegram.ui.ChatActivity;
 import org.telegram.utils.recorder.audio.NGVoiceOpusWriter;
 
@@ -62,7 +63,8 @@ public final class NGTextToVoiceHelper {
 
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(AndroidUtilities.dp(18), AndroidUtilities.dp(16), AndroidUtilities.dp(18), AndroidUtilities.dp(12));
+        int t2vPad = NGAdaptiveLayout.isCompactWidth(context) ? AndroidUtilities.dp(12) : AndroidUtilities.dp(18);
+        root.setPadding(t2vPad, AndroidUtilities.dp(14), t2vPad, AndroidUtilities.dp(12));
         scroll.addView(root, new ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -324,7 +326,7 @@ public final class NGTextToVoiceHelper {
         previewBtn.setText("Preview");
         previewBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
         previewBtn.setTypeface(AndroidUtilities.bold());
-        previewBtn.setGravity(Gravity.CENTER);
+        NGAdaptiveLayout.makeAdaptiveButton(previewBtn);
         previewBtn.setTextColor(isDark ? 0xFF38BDF8 : 0xFF0369A1);
         previewBtn.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12));
         previewBtn.setCompoundDrawablePadding(AndroidUtilities.dp(6));
@@ -342,7 +344,7 @@ public final class NGTextToVoiceHelper {
         sendBtn.setText(chatActivity != null ? "Send Voice" : "Save Preview");
         sendBtn.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 13.5f);
         sendBtn.setTypeface(AndroidUtilities.bold());
-        sendBtn.setGravity(Gravity.CENTER);
+        NGAdaptiveLayout.makeAdaptiveButton(sendBtn);
         sendBtn.setTextColor(Color.WHITE);
         sendBtn.setPadding(AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12), AndroidUtilities.dp(12));
         sendBtn.setCompoundDrawablePadding(AndroidUtilities.dp(7));

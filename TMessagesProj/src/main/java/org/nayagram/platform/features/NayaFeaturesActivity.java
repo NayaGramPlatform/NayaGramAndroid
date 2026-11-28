@@ -24,6 +24,7 @@ import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarMenu;
 import org.telegram.ui.ActionBar.ActionBarMenuItem;
+import org.nayagram.platform.ui.NGAdaptiveLayout;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -79,8 +80,9 @@ public class NayaFeaturesActivity extends BaseFragment {
 
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
-        fragmentView = root;
+        android.widget.FrameLayout adaptiveHost = NGAdaptiveLayout.createCenteredMatchParentWrapper(context, root, 660, 0);
+        adaptiveHost.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
+        fragmentView = adaptiveHost;
 
         EditText searchField = new EditText(context);
         searchField.setSingleLine(true);

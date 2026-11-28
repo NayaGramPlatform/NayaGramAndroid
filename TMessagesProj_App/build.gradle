@@ -219,8 +219,8 @@ android {
         }
     }
 
-    // NayaGram v4.26.89 NG: internal code 4111. Installed/Play code is 4111 * 10 + ABI (bundleAfat_SDK23 = 41112).
-    // Public name comes from APP_VERSION_NAME ("4.26.89 NG").
+    // NayaGram v4.26.90 NG: internal code 4112. Installed/Play code is 4112 * 10 + ABI (bundleAfat_SDK23 = 41122).
+    // Public name comes from APP_VERSION_NAME ("4.26.90 NG").
     defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)
 
     applicationVariants.all { variant ->

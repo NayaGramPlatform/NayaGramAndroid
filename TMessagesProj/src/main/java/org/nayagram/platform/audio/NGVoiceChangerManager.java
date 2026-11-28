@@ -36,6 +36,7 @@ import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
+import org.nayagram.platform.ui.NGAdaptiveLayout;
 import org.telegram.ui.ChatActivity;
 
 import java.nio.ByteBuffer;
@@ -358,7 +359,7 @@ public final class NGVoiceChangerManager {
         }
     }
 
-    private static int getModeStartColor(int mode) {
+    public static int getModeStartColor(int mode) {
         switch (mode) {
             case MODE_MALE: return 0xFF2563EB;
             case MODE_FEMALE: return 0xFFEC4899;
@@ -380,7 +381,7 @@ public final class NGVoiceChangerManager {
         }
     }
 
-    private static int getModeEndColor(int mode) {
+    public static int getModeEndColor(int mode) {
         switch (mode) {
             case MODE_MALE: return 0xFF1D4ED8;
             case MODE_FEMALE: return 0xFFF43F5E;
@@ -799,20 +800,7 @@ public final class NGVoiceChangerManager {
         syncCustomPanel.run();
 
         // 4. Scrollable Voice Character Cards
-        final int maxScrollHeight = Math.min(
-                AndroidUtilities.dp(340),
-                Math.max(AndroidUtilities.dp(220), (int) (AndroidUtilities.displaySize.y * 0.42f))
-        );
-        ScrollView scrollView = new ScrollView(context) {
-            @Override
-            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                int capped = MeasureSpec.makeMeasureSpec(maxScrollHeight, MeasureSpec.AT_MOST);
-                super.onMeasure(widthMeasureSpec, capped);
-            }
-        };
-        scrollView.setVerticalScrollBarEnabled(true);
-        scrollView.setScrollbarFadingEnabled(false);
-        scrollView.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        ScrollView scrollView = NGAdaptiveLayout.createBoundedDialogScrollView(context, 0.44f, 170, 390);
 
         LinearLayout listRoot = new LinearLayout(context);
         listRoot.setOrientation(LinearLayout.VERTICAL);
@@ -852,8 +840,7 @@ public final class NGVoiceChangerManager {
             titleTv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14.2f);
             titleTv.setTypeface(AndroidUtilities.bold());
             titleTv.setTextColor(isDark ? 0xFFF8FAFC : 0xFF0F172A);
-            titleTv.setSingleLine(true);
-            titleTv.setEllipsize(TextUtils.TruncateAt.END);
+            NGAdaptiveLayout.makeAdaptiveTitle(titleTv, 2);
             textCol.addView(titleTv);
 
             TextView descTv = new TextView(context);
@@ -923,7 +910,7 @@ public final class NGVoiceChangerManager {
         updateRowStates(rowViews, titleViews, tickViews, pendingMode[0], isDark, -1);
 
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setView(dialogContainer);
+        builder.setView(NGAdaptiveLayout.wrapDialogInSafeScroll(context, dialogContainer));
         builder.setPositiveButton("Select", (dialog, which) -> {
             confirmedByButton[0] = true;
             NGVoiceDemoPlayer.stopPlayback();
@@ -963,10 +950,9 @@ public final class NGVoiceChangerManager {
         tv.setText(text);
         tv.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
         tv.setTypeface(AndroidUtilities.bold());
-        tv.setGravity(Gravity.CENTER);
-        tv.setSingleLine(true);
-        tv.setEllipsize(TextUtils.TruncateAt.END);
-        tv.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(7), AndroidUtilities.dp(8), AndroidUtilities.dp(7));
+        NGAdaptiveLayout.makeAdaptiveButton(tv);
+        int hPad = NGAdaptiveLayout.isCompactWidth(ctx) ? AndroidUtilities.dp(6) : AndroidUtilities.dp(8);
+        tv.setPadding(hPad, AndroidUtilities.dp(7), hPad, AndroidUtilities.dp(7));
         styleChip(tv, false, 0xFF0284C7, isDark);
         return tv;
     }

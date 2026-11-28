@@ -45,6 +45,7 @@ import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
+import org.nayagram.platform.ui.NGAdaptiveLayout;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AvatarDrawable;
 import org.telegram.ui.Components.BackupImageView;
@@ -280,8 +281,10 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
 
         LinearLayout page = new LinearLayout(context);
         page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(12), AndroidUtilities.dp(16), AndroidUtilities.dp(96));
-        scrollView.addView(page, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        scrollView.addView(
+                NGAdaptiveLayout.createCenteredPageWrapper(context, page, 660, 14, 12, 96),
+                new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        );
 
         page.addView(buildHero(context));
         page.addView(buildAccountSwitcherCard(context));
@@ -866,9 +869,12 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
         TextView createGroup = createAction(context, "＋ Group");
         TextView createChannel = createAction(context, "＋ Channel");
         TextView createBot = createAction(context, "＋ Bot");
-        createGroup.setSingleLine(true);
-        createChannel.setSingleLine(true);
-        createBot.setSingleLine(true);
+        NGAdaptiveLayout.makeAdaptiveButton(createGroup);
+        NGAdaptiveLayout.makeAdaptiveButton(createChannel);
+        NGAdaptiveLayout.makeAdaptiveButton(createBot);
+        createGroup.setMinimumHeight(AndroidUtilities.dp(42));
+        createChannel.setMinimumHeight(AndroidUtilities.dp(42));
+        createBot.setMinimumHeight(AndroidUtilities.dp(42));
         actions.addView(createGroup, weight());
         LinearLayout.LayoutParams channelParams = weight();
         channelParams.leftMargin = AndroidUtilities.dp(8);
@@ -879,7 +885,7 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
         createGroup.setOnClickListener(v -> presentFragment(new GroupCreateActivity(new Bundle())));
         createChannel.setOnClickListener(v -> presentFragment(new ActionIntroActivity(ActionIntroActivity.ACTION_TYPE_CHANNEL_CREATE)));
         createBot.setOnClickListener(v -> openBotFather());
-        LinearLayout.LayoutParams params = LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, 42, 0, 10, 0, 8);
+        LinearLayout.LayoutParams params = LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, 0, 10, 0, 8);
         actions.setLayoutParams(params);
         return actions;
     }
@@ -1509,10 +1515,9 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
         int cardBg = isDark ? 0xFF1E293B : Theme.getColor(Theme.key_windowBackgroundWhite);
         for (int i = 0; i < tabs.length; i++) {
             boolean selected = i == selectedSection;
-            tabs[i].setTextSize(12);
-            tabs[i].setSingleLine(true);
-            tabs[i].setEllipsize(android.text.TextUtils.TruncateAt.END);
-            tabs[i].setPadding(AndroidUtilities.dp(6), 0, AndroidUtilities.dp(6), 0);
+            tabs[i].setTextSize(11.8f);
+            NGAdaptiveLayout.makeAdaptiveButton(tabs[i]);
+            tabs[i].setPadding(AndroidUtilities.dp(5), AndroidUtilities.dp(4), AndroidUtilities.dp(5), AndroidUtilities.dp(4));
             tabs[i].setTextColor(selected ? (isDark ? 0xFF38BDF8 : COLOR_CYAN) : (isDark ? 0xFF94A3B8 : 0xFF64748B));
             tabs[i].setAlpha(selected ? 1f : 0.88f);
             GradientDrawable tabBg = new GradientDrawable();
@@ -1706,7 +1711,7 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
             row.setForeground(Theme.createSelectorDrawable(Theme.getColor(Theme.key_listSelector), 2));
         }
         if (horizontalCards) {
-            rowParams = new LinearLayout.LayoutParams(AndroidUtilities.dp(260), ViewGroup.LayoutParams.WRAP_CONTENT);
+            rowParams = new LinearLayout.LayoutParams(NGAdaptiveLayout.getAdaptiveHorizontalCardWidthPx(context, 260), ViewGroup.LayoutParams.WRAP_CONTENT);
             rowParams.rightMargin = AndroidUtilities.dp(10);
         } else {
             rowParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

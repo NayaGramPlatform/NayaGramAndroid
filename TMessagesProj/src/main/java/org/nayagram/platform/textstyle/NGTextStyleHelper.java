@@ -27,6 +27,7 @@ import android.widget.TextView;
 
 import org.telegram.messenger.AndroidUtilities;
 import org.telegram.messenger.ApplicationLoader;
+import org.nayagram.platform.ui.NGAdaptiveLayout;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.EditTextCaption;
@@ -222,20 +223,7 @@ public final class NGTextStyleHelper {
         ));
 
         // Compact bounded ScrollView (~310dp max height or 42% of display height) for effortless scrolling
-        final int maxScrollHeight = Math.min(
-                AndroidUtilities.dp(310),
-                Math.max(AndroidUtilities.dp(240), (int) (AndroidUtilities.displaySize.y * 0.42f))
-        );
-        ScrollView mainScrollView = new ScrollView(context) {
-            @Override
-            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                int cappedHeightSpec = MeasureSpec.makeMeasureSpec(maxScrollHeight, MeasureSpec.AT_MOST);
-                super.onMeasure(widthMeasureSpec, cappedHeightSpec);
-            }
-        };
-        mainScrollView.setVerticalScrollBarEnabled(true);
-        mainScrollView.setScrollbarFadingEnabled(false);
-        mainScrollView.setOverScrollMode(View.OVER_SCROLL_IF_CONTENT_SCROLLS);
+        ScrollView mainScrollView = NGAdaptiveLayout.createBoundedDialogScrollView(context, 0.44f, 160, 380);
 
         LinearLayout root = new LinearLayout(context);
         root.setOrientation(LinearLayout.VERTICAL);

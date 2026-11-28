@@ -24,6 +24,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.MessageObject;
 import org.telegram.tgnet.TLRPC;
+import org.nayagram.platform.ui.NGAdaptiveLayout;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 
@@ -262,19 +263,7 @@ public final class NGMessageEditHistory {
         subHeader.setPadding(AndroidUtilities.dp(4), 0, AndroidUtilities.dp(4), AndroidUtilities.dp(8));
         outer.addView(subHeader);
 
-        final int maxScrollHeight = Math.min(
-                AndroidUtilities.dp(340),
-                Math.max(AndroidUtilities.dp(240), (int) (AndroidUtilities.displaySize.y * 0.45f))
-        );
-        ScrollView scrollView = new ScrollView(context) {
-            @Override
-            protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-                int capped = MeasureSpec.makeMeasureSpec(maxScrollHeight, MeasureSpec.AT_MOST);
-                super.onMeasure(widthMeasureSpec, capped);
-            }
-        };
-        scrollView.setVerticalScrollBarEnabled(true);
-        scrollView.setScrollbarFadingEnabled(false);
+        ScrollView scrollView = NGAdaptiveLayout.createBoundedDialogScrollView(context, 0.46f, 160, 400);
 
         LinearLayout list = new LinearLayout(context);
         list.setOrientation(LinearLayout.VERTICAL);

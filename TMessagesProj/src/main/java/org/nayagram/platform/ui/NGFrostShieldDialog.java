@@ -277,7 +277,7 @@ public class NGFrostShieldDialog {
                     ViewGroup.LayoutParams.WRAP_CONTENT
             ));
 
-            root.addView(content, new FrameLayout.LayoutParams(
+            root.addView(NGAdaptiveLayout.wrapDialogInSafeScroll(context, content), new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
             ));
@@ -285,11 +285,7 @@ public class NGFrostShieldDialog {
             dialog.setContentView(root);
             if (dialog.getWindow() != null) {
                 dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-                int width = (int) (AndroidUtilities.displaySize.x * 0.88f);
-                int maxWidth = AndroidUtilities.dp(360);
-                if (width > maxWidth) {
-                    width = maxWidth;
-                }
+                int width = NGAdaptiveLayout.getAdaptiveDialogWidthPx(context, 380);
                 dialog.getWindow().setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT);
             }
             dialog.show();

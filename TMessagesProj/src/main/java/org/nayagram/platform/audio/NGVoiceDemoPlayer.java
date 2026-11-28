@@ -228,7 +228,7 @@ public final class NGVoiceDemoPlayer {
             }
 
             short[] processed = NGVoiceChangerManager.processOfflinePcm(
-                    basePcm, SAMPLE_RATE, mode, pitchSemitones, speed, fxMix, noiseGate);
+                    mode, pitchSemitones, speed, fxMix, noiseGate, basePcm, SAMPLE_RATE);
             if (mode == NGVoiceChangerManager.MODE_NORMAL) {
                 processed = applyHumanTouchPolish(processed, true);
             }
@@ -281,7 +281,7 @@ public final class NGVoiceDemoPlayer {
             // Add warm studio human-touch polish before voice character processing
             short[] polished = applyHumanTouchPolish(raw48k, voiceMode == NGVoiceChangerManager.MODE_NORMAL);
             short[] processed = NGVoiceChangerManager.processOfflinePcm(
-                    polished, SAMPLE_RATE, voiceMode, pitchSemitones, voiceSpeed, fxMix, noiseGate);
+                    voiceMode, pitchSemitones, voiceSpeed, fxMix, noiseGate, polished, SAMPLE_RATE);
             if (processed.length == 0) {
                 processed = polished;
             }

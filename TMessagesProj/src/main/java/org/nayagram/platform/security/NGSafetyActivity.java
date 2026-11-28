@@ -41,6 +41,7 @@ import org.telegram.messenger.ApplicationLoader;
 import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
+import org.nayagram.platform.ui.NGAdaptiveLayout;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.BaseFragment;
 import org.telegram.ui.ActionBar.Theme;
@@ -97,8 +98,10 @@ public class NGSafetyActivity extends BaseFragment {
         scroll.setBackgroundColor(Theme.getColor(Theme.key_windowBackgroundGray));
         content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(AndroidUtilities.dp(20), AndroidUtilities.dp(18), AndroidUtilities.dp(20), AndroidUtilities.dp(28));
-        scroll.addView(content, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        scroll.addView(
+                NGAdaptiveLayout.createCenteredPageWrapper(context, content, 580, 18, 18, 28),
+                new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        );
         fragmentView = scroll;
 
         if (gateMode) {
@@ -263,8 +266,9 @@ public class NGSafetyActivity extends BaseFragment {
             qr.setBackground(round(Color.WHITE, 0xFFBAE6FD));
             qr.setPadding(AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8), AndroidUtilities.dp(8));
             LinearLayout.LayoutParams qrParams = params(0, 14);
-            qrParams.width = AndroidUtilities.dp(240);
-            qrParams.height = AndroidUtilities.dp(240);
+            int qrSide = NGAdaptiveLayout.getAdaptiveSquarePx(context, 240);
+            qrParams.width = qrSide;
+            qrParams.height = qrSide;
             qrParams.gravity = Gravity.CENTER_HORIZONTAL;
             content.addView(qr, qrParams);
         } catch (Exception e) {

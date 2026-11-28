@@ -63,7 +63,7 @@ public class NGAccountSwitcherActivity extends BaseFragment {
 
         LinearLayout content = new LinearLayout(context);
         content.setOrientation(LinearLayout.VERTICAL);
-        content.setPadding(AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(16), AndroidUtilities.dp(24));
+        // Adaptive padding applied via NGAdaptiveLayout wrapper below
 
         int activatedCount = org.nayagram.platform.security.NGHiddenAccounts.listedCount();
 
@@ -120,7 +120,7 @@ public class NGAccountSwitcherActivity extends BaseFragment {
 
         content.addView(addCard, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
-        pageScrollView.addView(content, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        pageScrollView.addView(NGAdaptiveLayout.createCenteredPageWrapper(context, content, 580, 16, 16, 24), new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         ((FrameLayout) fragmentView).addView(pageScrollView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT));
 
         return fragmentView;

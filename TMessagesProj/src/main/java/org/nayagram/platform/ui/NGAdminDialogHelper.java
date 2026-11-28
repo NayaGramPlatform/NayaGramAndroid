@@ -94,7 +94,7 @@ public class NGAdminDialogHelper {
         layout.addView(closeBtn, LayoutHelper.createLinear(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT));
 
         AlertDialog.Builder builder = new AlertDialog.Builder(context);
-        builder.setView(layout);
+        builder.setView(NGAdaptiveLayout.wrapDialogInSafeScroll(context, layout));
         dialogHolder[0] = builder.create();
         dialogHolder[0].show();
     }

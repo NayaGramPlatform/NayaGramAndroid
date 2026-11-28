@@ -11,6 +11,7 @@ import android.widget.TextView;
 
 import org.nayagram.platform.translator.InstantTranslatorManager;
 import org.telegram.messenger.AndroidUtilities;
+import org.nayagram.platform.ui.NGAdaptiveLayout;
 import org.telegram.ui.ActionBar.AlertDialog;
 import org.telegram.ui.ActionBar.Theme;
 
@@ -120,7 +121,7 @@ public final class FeatureTutorialDialog {
         heroParams.bottomMargin = AndroidUtilities.dp(12);
         panel.addView(hero, heroParams);
 
-        ScrollView scroll = new ScrollView(context);
+        ScrollView scroll = NGAdaptiveLayout.createBoundedDialogScrollView(context, 0.42f, 150, 340);
         LinearLayout list = new LinearLayout(context);
         list.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(list, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
@@ -174,7 +175,7 @@ public final class FeatureTutorialDialog {
                 }
             });
         }
-        panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AndroidUtilities.dp(285)));
+        panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         AlertDialog dialog = new AlertDialog.Builder(context)
                 .setTitle("📚 Feature Pipeline · Tutorial")
@@ -260,14 +261,14 @@ public final class FeatureTutorialDialog {
         topBarParams.bottomMargin = AndroidUtilities.dp(10);
         panel.addView(topBar, topBarParams);
 
-        ScrollView scroll = new ScrollView(context);
+        ScrollView scroll = NGAdaptiveLayout.createBoundedDialogScrollView(context, 0.48f, 160, 400);
         TextView msg = new TextView(context);
         msg.setText(heading + text);
         msg.setTextColor(Theme.getColor(Theme.key_dialogTextBlack));
         msg.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         msg.setLineSpacing(AndroidUtilities.dp(3), 1f);
         scroll.addView(msg, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, AndroidUtilities.dp(340)));
+        panel.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         AlertDialog dialog = new AlertDialog.Builder(context)
                 .setTitle("📖 Feature Pipeline · Details")
