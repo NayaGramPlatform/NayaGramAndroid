@@ -1,6 +1,7 @@
 <div align="center">
 
-# 💎 NayaGram Messenger for Android
+# 💎 NayaGram Messenger for Android 
+
 ### Official Development Repository (`NayaGramAndroid`)
 
 <img src="https://i.postimg.cc/HxSxRdZF/Naya-Gram-Un-Official-Tele-Gram-Client-Platform.png" width="720" alt="NayaGram Unofficial Telegram Client Platform" />
