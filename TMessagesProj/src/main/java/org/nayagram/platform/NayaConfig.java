@@ -520,4 +520,34 @@ public class NayaConfig {
             .putBoolean(KEY_ALLOW_SCREENSHOTS, true)
             .apply();
     }
+
+    /**
+     * Evaluate a live remote feature switch from NayaGram Control Center (offline-safe).
+     */
+    public boolean isRemoteModuleEnabled(String flagKey, boolean localDefault) {
+        try {
+            Context ctx = ApplicationLoader.applicationContext;
+            if (ctx == null) return localDefault;
+            return org.nayagram.platform.remote.NayaRemoteConfigClient
+                    .getInstance(ctx)
+                    .isFeatureEnabled(flagKey, org.telegram.messenger.BuildVars.BUILD_VERSION, localDefault);
+        } catch (Throwable ignored) {
+            return localDefault;
+        }
+    }
+
+    /**
+     * Check whether emergency maintenance mode is currently active in NayaGram Control Center.
+     */
+    public boolean isRemoteMaintenanceActive() {
+        try {
+            Context ctx = ApplicationLoader.applicationContext;
+            if (ctx == null) return false;
+            org.nayagram.platform.remote.NayaRemoteConfigClient.RemoteConfigSnapshot cfg =
+                    org.nayagram.platform.remote.NayaRemoteConfigClient.getInstance(ctx).getRemoteConfig();
+            return cfg != null && cfg.maintenanceMode;
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
 }

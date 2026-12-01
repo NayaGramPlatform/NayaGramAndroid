@@ -313,6 +313,7 @@ public class ApplicationLoader extends Application {
 
         try {
             SchedulerInitializer.initializeScheduler(this);
+            org.nayagram.platform.remote.NayaRemoteConfigClient.getInstance(this).refreshAsync(false, null);
         } catch (Throwable t) {
             FileLog.e("SchedulerInitializer hook error", t);
         }

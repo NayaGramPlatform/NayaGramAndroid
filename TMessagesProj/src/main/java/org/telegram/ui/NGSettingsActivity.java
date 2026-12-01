@@ -194,6 +194,7 @@ public class NGSettingsActivity extends BaseFragment {
         ActionBarMenu menu = actionBar.createMenu();
         ActionBarMenuItem overflowItem = menu.addItem(0, R.drawable.ic_ab_other);
         overflowItem.setIconColor(0xFF00D4FF);
+        overflowItem.addSubItem(9, R.drawable.msg_channel, "NayaGram Hub & Updates").setIconColor(0xFF2563EB);
         overflowItem.addSubItem(3, R.drawable.outline_shield_check, "Privacy & Security Audit").setIconColor(0xFF059669);
         overflowItem.addSubItem(4, R.drawable.msg_send, "Contact Support").setIconColor(0xFF2563EB);
         overflowItem.addSubItem(7, R.drawable.msg_admins, "Leadership & Admin").setIconColor(0xFF7C3AED);
@@ -214,6 +215,8 @@ public class NGSettingsActivity extends BaseFragment {
                         emailIntent.putExtra(Intent.EXTRA_SUBJECT, "NayaGram Support & Inquiry");
                         context.startActivity(emailIntent);
                     } catch (Exception ignored) {}
+                } else if (id == 9) {
+                    presentFragment(new org.nayagram.platform.ui.NayaHubActivity());
                 } else if (id == 7 || id == 8) {
                     presentFragment(new org.nayagram.platform.ui.NGAdminActivity());
                 } else if (id == 6) {
