@@ -27,12 +27,6 @@ android {
 
     defaultConfig.applicationId = APP_PACKAGE
 
-    sourceSets {
-        main {
-            jniLibs.srcDirs = ['../TMessagesProj/jni/']
-            assets.srcDirs = ['../TMessagesProj/src/main/assets']
-        }
-    }
 
     lint {
         disable += ['MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi']
@@ -170,10 +164,7 @@ android {
             sourceSets.release {
                 manifest.srcFile '../TMessagesProj/config/release/AndroidManifest_SDK23.xml'
             }
-            minSdkVersion 24
-            ext {
-                abiVersionCode = 2
-            }
+            minSdk 24
             buildConfigField "boolean", "BUNDLE", "true"
         }
         afat {
@@ -211,8 +202,8 @@ android {
         }
     }
 
-    // NayaGram v4.26.90 NG: internal code 4112. Installed/Play code is 4112 * 10 + ABI (bundleAfat_SDK23 = 41122).
-    // Public name comes from APP_VERSION_NAME ("4.26.90 NG").
+    // NayaGram v4.26.91 NG: internal code 4113. Installed/Play code is 4113 * 10 + ABI (bundleAfat_SDK23 = 41132).
+    // Public name comes from APP_VERSION_NAME ("4.26.91 NG").
     defaultConfig.versionCode = Integer.parseInt(APP_VERSION_CODE)
 
     defaultConfig {

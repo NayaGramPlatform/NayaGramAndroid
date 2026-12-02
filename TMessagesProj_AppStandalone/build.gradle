@@ -29,13 +29,6 @@ android {
 
     defaultConfig.applicationId = APP_PACKAGE
 
-    sourceSets {
-        main {
-            jniLibs.srcDirs = ['../TMessagesProj/jni/']
-            res.srcDirs = ['../TMessagesProj/src/main/res']
-            assets.srcDirs = ['../TMessagesProj/src/main/assets']
-        }
-    }
 
     lint {
         disable += ['MissingTranslation', 'ExtraTranslation', 'BlockedPrivateApi']

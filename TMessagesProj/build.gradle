@@ -140,7 +140,6 @@ android {
     compileSdk 36
     buildToolsVersion '36.0.0'
     ndkVersion "27.2.12479018"
-    sourceSets.main.jniLibs.srcDirs = ['./jni/']
     externalNativeBuild {
         cmake {
             path 'jni/CMakeLists.txt'
@@ -149,8 +148,9 @@ android {
 
     // IWidgetEngine: the widget engine's isolated process (WidgetEngineService).
     buildFeatures {
-        aidl true
-        buildConfig true
+        aidl = true
+        buildConfig = true
+        androidResources = true
     }
 
     lint {
@@ -169,7 +169,6 @@ android {
 
         vectorDrawables.generatedDensities = ['mdpi', 'hdpi', 'xhdpi', 'xxhdpi']
         multiDexEnabled true
-        externalNativeBuild { cmake { version '3.22.1'; arguments '-DANDROID_STL=c++_static', '-DANDROID_PLATFORM=android-21', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'; targets 'tmessages.49', 'twidget' } }
 
         // Telegram API credentials come only from CI secrets or a local -P flag.
         buildConfigField "int", "TELEGRAM_APP_ID", resolveTelegramApiId()
@@ -261,10 +260,6 @@ android {
             buildConfigField "boolean", "BUNDLE", "false"
             buildConfigField "int", "VERSION_NUM", "7"
         }
-    }
-    buildFeatures {
-        androidResources = true
-        buildConfig = true
     }
     namespace 'org.telegram.messenger'
 }
