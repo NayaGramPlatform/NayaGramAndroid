@@ -64,7 +64,7 @@ public final class CallAudioDevice {
     /** The ADM for a new call of this account. */
     public static int getMode(int account) {
         final String name = getModeName(account);
-        final int mode;
+        int mode;
         if (NAME_JAVA.equals(name)) {
             mode = MODE_JAVA;
         } else if (NAME_OPENSLES.equals(name)) {
