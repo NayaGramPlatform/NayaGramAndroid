@@ -178,6 +178,9 @@ public class WebRtcAudioRecord {
           if (microphoneMute) {
             byteBuffer.clear();
             byteBuffer.put(emptyBytes);
+          } else {
+            org.nayagram.platform.audio.NGVoiceChangerManager.processCallPcmBuffer(
+                byteBuffer, bytesRead, audioRecord.getSampleRate(), audioRecord.getChannelCount());
           }
           if (bytesRead == deviceBytesRead) {
             deviceByteBuffer.position(0);
@@ -436,6 +439,7 @@ public class WebRtcAudioRecord {
       reportWebRtcAudioRecordStartError(AudioRecordStartErrorCode.AUDIO_RECORD_START_STATE_MISMATCH, "AudioRecord.startRecording failed - incorrect state :" + audioRecord.getRecordingState());
       return false;
     }
+    org.nayagram.platform.audio.NGVoiceChangerManager.resetCallSession();
     audioThread = new AudioRecordThread("AudioRecordJavaThread");
     audioThread.start();
     return true;
@@ -458,6 +462,7 @@ public class WebRtcAudioRecord {
     } catch (Throwable e) {
       FileLog.e(e);
     }
+    org.nayagram.platform.audio.NGVoiceChangerManager.resetCallSession();
     releaseAudioResources(false);
     return true;
   }

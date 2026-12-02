@@ -141,7 +141,8 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
         if (!prepared) throw new IllegalStateException("Recorder is not prepared");
         try {
             audioCodec.start();
-            audioRecord.startRecording();
+            org.nayagram.platform.audio.NGVoiceChangerManager.resetVideoMessageSession();
+        audioRecord.startRecording();
             if (audioRecord.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
                 throw new IllegalStateException("Unable to start AudioRecord");
             }
@@ -418,6 +419,7 @@ final class RoundVideoCodecRecorder implements RoundVideoGlProcessor.FrameTiming
                     audioCodec.queueInputBuffer(index, 0, 0, ptsUs, 0);
                     continue;
                 }
+                org.nayagram.platform.audio.NGVoiceChangerManager.processVideoMessagePcmBuffer(buffer, bytesRead, AUDIO_SAMPLE_RATE, 1);
                 int framesRead = bytesRead / AUDIO_BYTES_PER_FRAME;
                 if (audioBasePtsUs == Long.MIN_VALUE) {
                     audioBasePtsUs = resolveAudioBasePtsUs(framesRead);

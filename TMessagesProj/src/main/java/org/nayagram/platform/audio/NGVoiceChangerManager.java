@@ -64,6 +64,8 @@ public final class NGVoiceChangerManager {
     private static final String KEY_EFFECT_MODE = "voice_effect_mode";
     private static final String KEY_NOISE_GATE = "voice_noise_gate_v2";
     private static final String KEY_AUTO_DEMO = "voice_auto_demo_en";
+    private static final String KEY_ENABLE_CALLS = "voice_enable_calls_v1";
+    private static final String KEY_ENABLE_VIDEO_MSG = "voice_enable_video_msg_v1";
     private static final String KEY_PITCH_PREFIX = "voice_custom_pitch_";
     private static final String KEY_SPEED_PREFIX = "voice_custom_speed_";
     private static final String KEY_FX_PREFIX = "voice_custom_fx_";
@@ -110,8 +112,26 @@ public final class NGVoiceChangerManager {
     private static final int DEFAULT_SAMPLE_RATE = 48_000;
 
     private static volatile int cachedMode = -1;
+    private static volatile int cachedCallsEnabled = -1;
+    private static volatile int cachedVideoMsgEnabled = -1;
+    private static volatile int configVersion = 1;
 
     private static final Object DSP_LOCK = new Object();
+    private static final Object CALL_DSP_LOCK = new Object();
+    private static StudioDsp callDsp = null;
+    private static int callDspMode = MODE_NORMAL;
+    private static int callDspSampleRate = DEFAULT_SAMPLE_RATE;
+    private static int callDspConfigVersion = -1;
+    private static short[] callScratchIn = new short[0];
+    private static short[] callScratchInterleaved = new short[0];
+
+    private static final Object VIDEO_DSP_LOCK = new Object();
+    private static StudioDsp videoDsp = null;
+    private static int videoDspMode = MODE_NORMAL;
+    private static int videoDspSampleRate = DEFAULT_SAMPLE_RATE;
+    private static int videoDspConfigVersion = -1;
+    private static short[] videoScratchIn = new short[0];
+    private static short[] videoScratchInterleaved = new short[0];
     private static StudioDsp legacyDsp = null;
     private static int legacyDspMode = MODE_NORMAL;
     private static int legacyDspSampleRate = DEFAULT_SAMPLE_RATE;
@@ -150,6 +170,7 @@ public final class NGVoiceChangerManager {
             mode = MODE_NORMAL;
         }
         cachedMode = mode;
+        configVersion++;
         try {
             SharedPreferences prefs = getPrefs(context);
             if (prefs != null) prefs.edit().putInt(KEY_EFFECT_MODE, mode).apply();
@@ -170,6 +191,7 @@ public final class NGVoiceChangerManager {
             SharedPreferences prefs = getPrefs(context);
             if (prefs != null) prefs.edit().putBoolean(KEY_NOISE_GATE, enabled).apply();
         } catch (Throwable ignored) {}
+        configVersion++;
     }
 
     public static boolean isAutoDemoEnabled(Context context) {
@@ -186,6 +208,56 @@ public final class NGVoiceChangerManager {
             SharedPreferences prefs = getPrefs(context);
             if (prefs != null) prefs.edit().putBoolean(KEY_AUTO_DEMO, enabled).apply();
         } catch (Throwable ignored) {}
+    }
+
+    public static boolean isEnabledForCalls(Context context) {
+        int cached = cachedCallsEnabled;
+        if (cached != -1) return cached == 1;
+        try {
+            SharedPreferences prefs = getPrefs(context);
+            boolean enabled = prefs == null || prefs.getBoolean(KEY_ENABLE_CALLS, true);
+            cachedCallsEnabled = enabled ? 1 : 0;
+            return enabled;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    public static void setEnabledForCalls(Context context, boolean enabled) {
+        cachedCallsEnabled = enabled ? 1 : 0;
+        configVersion++;
+        try {
+            SharedPreferences prefs = getPrefs(context);
+            if (prefs != null) prefs.edit().putBoolean(KEY_ENABLE_CALLS, enabled).apply();
+        } catch (Throwable ignored) {}
+        resetCallSession();
+    }
+
+    public static boolean isEnabledForVideoMessages(Context context) {
+        int cached = cachedVideoMsgEnabled;
+        if (cached != -1) return cached == 1;
+        try {
+            SharedPreferences prefs = getPrefs(context);
+            boolean enabled = prefs == null || prefs.getBoolean(KEY_ENABLE_VIDEO_MSG, true);
+            cachedVideoMsgEnabled = enabled ? 1 : 0;
+            return enabled;
+        } catch (Throwable ignored) {
+            return true;
+        }
+    }
+
+    public static void setEnabledForVideoMessages(Context context, boolean enabled) {
+        cachedVideoMsgEnabled = enabled ? 1 : 0;
+        configVersion++;
+        try {
+            SharedPreferences prefs = getPrefs(context);
+            if (prefs != null) prefs.edit().putBoolean(KEY_ENABLE_VIDEO_MSG, enabled).apply();
+        } catch (Throwable ignored) {}
+        resetVideoMessageSession();
+    }
+
+    public static boolean isActiveForCalls(Context context) {
+        return getSelectedMode(context) != MODE_NORMAL && isEnabledForCalls(context);
     }
 
     // -------------------------------------------------------------------------
@@ -300,6 +372,7 @@ public final class NGVoiceChangerManager {
                         .apply();
             }
         } catch (Throwable ignored) {}
+        configVersion++;
     }
 
     public static void resetCustomParams(Context context, int mode) {
@@ -313,6 +386,7 @@ public final class NGVoiceChangerManager {
                         .apply();
             }
         } catch (Throwable ignored) {}
+        configVersion++;
     }
 
     public static String getModeTitle(int mode) {
@@ -499,7 +573,7 @@ public final class NGVoiceChangerManager {
         headerTextCol.addView(mainTitle);
 
         TextView subTitle = new TextView(context);
-        subTitle.setText("Noise-gated clarity • Tap any voice for English demo");
+        subTitle.setText("Voice & Video Messages • Audio/Video Calls • Live Streams");
         subTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 11.5f);
         subTitle.setTextColor(isDark ? 0xFF94A3B8 : 0xFF475569);
         headerTextCol.addView(subTitle);
@@ -543,6 +617,63 @@ public final class NGVoiceChangerManager {
         toolsRow.addView(t2vBtn, t2vLp);
 
         headerCard.addView(toolsRow);
+
+        // Live scope toggles: Calls & Live Streaming + Video Voice Messages
+        LinearLayout scopeRow = new LinearLayout(context);
+        scopeRow.setOrientation(LinearLayout.HORIZONTAL);
+        scopeRow.setPadding(0, AndroidUtilities.dp(7), 0, 0);
+
+        final boolean[] callsOn = new boolean[] { isEnabledForCalls(context) };
+        final TextView callsScopeBtn = makeChip(context, "", isDark);
+        Runnable refreshCallsScopeChip = () -> {
+            callsScopeBtn.setText(callsOn[0] ? "Calls & Live: ON" : "Calls & Live: OFF");
+            if (callsOn[0]) {
+                styleGradientChip(callsScopeBtn, 0xFF059669, 0xFF10B981);
+            } else {
+                styleChip(callsScopeBtn, false, 0xFF10B981, isDark);
+            }
+            setChipIcon(
+                    callsScopeBtn,
+                    callsOn[0] ? NGVoiceIcons.ACTION_SPEAKER_ON : NGVoiceIcons.ACTION_SPEAKER_OFF,
+                    callsOn[0] ? Color.WHITE : (isDark ? 0xFF94A3B8 : 0xFF475569)
+            );
+        };
+        refreshCallsScopeChip.run();
+        callsScopeBtn.setOnClickListener(v -> {
+            callsOn[0] = !callsOn[0];
+            setEnabledForCalls(context, callsOn[0]);
+            refreshCallsScopeChip.run();
+            if (onChanged != null) onChanged.run();
+        });
+        scopeRow.addView(callsScopeBtn, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        final boolean[] videoMsgOn = new boolean[] { isEnabledForVideoMessages(context) };
+        final TextView videoScopeBtn = makeChip(context, "", isDark);
+        Runnable refreshVideoScopeChip = () -> {
+            videoScopeBtn.setText(videoMsgOn[0] ? "Video Msg: ON" : "Video Msg: OFF");
+            if (videoMsgOn[0]) {
+                styleGradientChip(videoScopeBtn, 0xFFD97706, 0xFFF59E0B);
+            } else {
+                styleChip(videoScopeBtn, false, 0xFFF59E0B, isDark);
+            }
+            setChipIcon(
+                    videoScopeBtn,
+                    NGVoiceIcons.ACTION_SEND_VOICE,
+                    videoMsgOn[0] ? Color.WHITE : (isDark ? 0xFF94A3B8 : 0xFF475569)
+            );
+        };
+        refreshVideoScopeChip.run();
+        videoScopeBtn.setOnClickListener(v -> {
+            videoMsgOn[0] = !videoMsgOn[0];
+            setEnabledForVideoMessages(context, videoMsgOn[0]);
+            refreshVideoScopeChip.run();
+            if (onChanged != null) onChanged.run();
+        });
+        LinearLayout.LayoutParams videoScopeLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        videoScopeLp.leftMargin = AndroidUtilities.dp(8);
+        scopeRow.addView(videoScopeBtn, videoScopeLp);
+
+        headerCard.addView(scopeRow);
 
         LinearLayout.LayoutParams headerCardLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -1473,6 +1604,154 @@ public final class NGVoiceChangerManager {
         synchronized (DSP_LOCK) {
             legacyDsp = null;
             legacyDspMode = MODE_NORMAL;
+        }
+        resetCallSession();
+        resetVideoMessageSession();
+    }
+
+    public static void resetCallSession() {
+        synchronized (CALL_DSP_LOCK) {
+            callDsp = null;
+            callDspMode = MODE_NORMAL;
+            callDspConfigVersion = -1;
+        }
+    }
+
+    public static void resetVideoMessageSession() {
+        synchronized (VIDEO_DSP_LOCK) {
+            videoDsp = null;
+            videoDspMode = MODE_NORMAL;
+            videoDspConfigVersion = -1;
+        }
+    }
+
+    /**
+     * Real-time fixed-length PCM16 voice changer for 1-on-1 Audio Calls, Video Calls,
+     * Group Calls, and Live Streams. Locks speed to 1.0x for zero drift and handles
+     * live preset/slider changes mid-call with ~10ms latency.
+     */
+    public static void processCallPcmBuffer(ByteBuffer buffer, int byteCount, int sampleRate, int channels) {
+        if (buffer == null || byteCount < 2) return;
+        try {
+            Context ctx = ApplicationLoader.applicationContext;
+            if (!isEnabledForCalls(ctx)) return;
+            int mode = getSelectedMode(ctx);
+            if (mode == MODE_NORMAL) return;
+            final int sr = sampleRate > 0 ? sampleRate : DEFAULT_SAMPLE_RATE;
+            final int ch = channels >= 2 ? 2 : 1;
+            final int ver = configVersion;
+            synchronized (CALL_DSP_LOCK) {
+                if (callDsp == null || callDspMode != mode || callDspSampleRate != sr || callDspConfigVersion != ver) {
+                    callDsp = new StudioDsp(
+                            mode,
+                            sr,
+                            getCustomPitch(ctx, mode),
+                            1.0f,
+                            getCustomFxMix(ctx, mode),
+                            isNoiseGateEnabled(ctx)
+                    );
+                    callDspMode = mode;
+                    callDspSampleRate = sr;
+                    callDspConfigVersion = ver;
+                }
+                callScratchIn = applyRealtimeFixedLocked(buffer, byteCount, ch, callDsp, callScratchIn, true);
+            }
+        } catch (Throwable ignored) {
+            // Never destabilize urgent audio threads
+        }
+    }
+
+    /**
+     * Real-time lip-synced PCM16 voice changer for Video Voice Messages (Round Videos).
+     * Locks speed to 1.0x so audio remains 100% synchronized with video frames.
+     */
+    public static void processVideoMessagePcmBuffer(ByteBuffer buffer, int byteCount, int sampleRate, int channels) {
+        if (buffer == null || byteCount < 2) return;
+        try {
+            Context ctx = ApplicationLoader.applicationContext;
+            if (!isEnabledForVideoMessages(ctx)) return;
+            int mode = getSelectedMode(ctx);
+            if (mode == MODE_NORMAL) return;
+            final int sr = sampleRate > 0 ? sampleRate : DEFAULT_SAMPLE_RATE;
+            final int ch = channels >= 2 ? 2 : 1;
+            final int ver = configVersion;
+            synchronized (VIDEO_DSP_LOCK) {
+                if (videoDsp == null || videoDspMode != mode || videoDspSampleRate != sr || videoDspConfigVersion != ver) {
+                    videoDsp = new StudioDsp(
+                            mode,
+                            sr,
+                            getCustomPitch(ctx, mode),
+                            1.0f,
+                            getCustomFxMix(ctx, mode),
+                            isNoiseGateEnabled(ctx)
+                    );
+                    videoDspMode = mode;
+                    videoDspSampleRate = sr;
+                    videoDspConfigVersion = ver;
+                }
+                videoScratchIn = applyRealtimeFixedLocked(buffer, byteCount, ch, videoDsp, videoScratchIn, false);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static short[] applyRealtimeFixedLocked(
+            ByteBuffer buffer,
+            int byteCount,
+            int channels,
+            StudioDsp dsp,
+            short[] monoScratch,
+            boolean isCallScope
+    ) {
+        final int totalShorts = byteCount >> 1;
+        if (totalShorts <= 0) return monoScratch;
+        final int prevPos = buffer.position();
+        final int prevLimit = buffer.limit();
+        final ByteOrder prevOrder = buffer.order();
+        try {
+            buffer.order(ByteOrder.nativeOrder());
+            buffer.position(0);
+            buffer.limit(totalShorts << 1);
+            if (channels >= 2) {
+                final int frames = totalShorts / 2;
+                if (frames <= 0) return monoScratch;
+                if (monoScratch.length < frames) {
+                    monoScratch = new short[frames];
+                }
+                short[] interleaved = isCallScope ? callScratchInterleaved : videoScratchInterleaved;
+                if (interleaved.length < totalShorts) {
+                    interleaved = new short[totalShorts];
+                    if (isCallScope) callScratchInterleaved = interleaved;
+                    else videoScratchInterleaved = interleaved;
+                }
+                buffer.asShortBuffer().get(interleaved, 0, totalShorts);
+                for (int i = 0; i < frames; i++) {
+                    monoScratch[i] = (short) (((int) interleaved[i * 2] + (int) interleaved[i * 2 + 1]) >> 1);
+                }
+                short[] outMono = dsp.processFixedLength(monoScratch, frames);
+                for (int i = 0; i < frames; i++) {
+                    short s = outMono[i];
+                    interleaved[i * 2] = s;
+                    interleaved[i * 2 + 1] = s;
+                }
+                buffer.position(0);
+                buffer.limit(totalShorts << 1);
+                buffer.asShortBuffer().put(interleaved, 0, totalShorts);
+            } else {
+                if (monoScratch.length < totalShorts) {
+                    monoScratch = new short[totalShorts];
+                }
+                buffer.asShortBuffer().get(monoScratch, 0, totalShorts);
+                short[] outMono = dsp.processFixedLength(monoScratch, totalShorts);
+                buffer.position(0);
+                buffer.limit(totalShorts << 1);
+                buffer.asShortBuffer().put(outMono, 0, totalShorts);
+            }
+            return monoScratch;
+        } finally {
+            buffer.order(prevOrder);
+            buffer.limit(prevLimit);
+            buffer.position(prevPos <= prevLimit ? prevPos : 0);
         }
     }
 

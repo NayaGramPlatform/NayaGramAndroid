@@ -74,6 +74,9 @@ public final class CallAudioDevice {
         } else {
             mode = MODE_LEGACY;
         }
+        if (mode == MODE_OPENSLES && org.nayagram.platform.audio.NGVoiceChangerManager.isEnabledForCalls(ApplicationLoader.applicationContext)) {
+            mode = MODE_JAVA;
+        }
         if (mode != MODE_LEGACY) {
             // the sdk ADMs look the application context up through it
             ContextUtils.initialize(ApplicationLoader.applicationContext);
@@ -169,6 +172,10 @@ public final class CallAudioDevice {
             return 0;
         }
         try {
+            org.webrtc.audio.WebRtcAudioRecord.setAudioFrameProcessor(
+                org.nayagram.platform.audio.NGVoiceChangerManager::processCallPcmBuffer
+            );
+            org.nayagram.platform.audio.NGVoiceChangerManager.resetCallSession();
             final boolean effects = !SharedConfig.disableVoiceAudioEffects;
             final JavaAudioDeviceModule module = JavaAudioDeviceModule.builder(ApplicationLoader.applicationContext)
                 .setUseHardwareAcousticEchoCanceler(effects && JavaAudioDeviceModule.isBuiltInAcousticEchoCancelerSupported())

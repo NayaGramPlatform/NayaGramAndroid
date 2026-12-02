@@ -2457,6 +2457,10 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
                         ByteBuffer byteBuffer = buffer.buffer[a];
                         byteBuffer.rewind();
                         readResult = audioRecorder.read(byteBuffer, 2048);
+                        if (readResult > 0) {
+                            org.nayagram.platform.audio.NGVoiceChangerManager.processVideoMessagePcmBuffer(byteBuffer, readResult, audioSampleRate, 1);
+                            byteBuffer.position(0);
+                        }
                         if (readResult > 0 && a % 2 == 0) {
                             byteBuffer.limit(readResult);
                             double s = 0;
@@ -2967,6 +2971,7 @@ public class CameraView extends FrameLayout implements TextureView.SurfaceTextur
                     buffers.add(new AudioBufferInfo());
                 }
                 audioRecorder = new AudioRecord(MediaRecorder.AudioSource.DEFAULT, audioSampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufferSize);
+                org.nayagram.platform.audio.NGVoiceChangerManager.resetVideoMessageSession();
                 audioRecorder.startRecording();
                 if (BuildVars.LOGS_ENABLED) {
                     FileLog.d("CameraView " + "initied audio record with channels " + audioRecorder.getChannelCount() + " sample rate = " + audioRecorder.getSampleRate() + " bufferSize = " + bufferSize);

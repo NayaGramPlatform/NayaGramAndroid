@@ -242,6 +242,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
     private static final int comments_enable_item = 12;
     private static final int comments_disable_item = 13;
     private static final int live_captions_item = 14;
+    private static final int voice_changer_item = 15;
     private static final int user_item_gap = 0;
 
     private static final int MUTE_BUTTON_STATE_UNMUTE = 0;
@@ -387,6 +388,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
     private final ActionBarMenuSubItem editTitleItem;
     private ActionBarMenuSubItem soundItem;
     private final ActionBarMenuSubItem noiseItem;
+    private final ActionBarMenuSubItem voiceChangerItem;
     private final ActionBarMenuSubItem liveCaptionsItem;
     private final LiveCaptionsDrawable liveCaptionsDrawable;
     private final LiveCaptionsView liveCaptionsView;
@@ -1715,6 +1717,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         }
         otherItem.setSubItemShown(leave_item, !isConference() || call != null && call.call != null && call.call.creator);
         soundItem.setVisibility(View.VISIBLE);
+        updateVoiceChangerItem();
         if (editTitleItem.getVisibility() == View.VISIBLE || permissionItem.getVisibility() == View.VISIBLE || inviteItem.getVisibility() == View.VISIBLE ||
                 screenItem.getVisibility() == View.VISIBLE || recordItem.getVisibility() == View.VISIBLE || leaveItem.getVisibility() == View.VISIBLE) {
             soundItemDivider.setVisibility(View.VISIBLE);
@@ -2269,6 +2272,8 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     LiveCaptions.setEnabled(!LiveCaptions.isEnabled());
                     updateLiveCaptionsItem(true);
                     updateLiveCaptions();
+                } else if (id == voice_changer_item) {
+                    org.nayagram.platform.audio.NGVoiceChangerManager.showDialog(getContext(), this::updateVoiceChangerItem);
                 } else if (id == noise_item) {
                     SharedConfig.toggleNoiseSupression();
                     VoIPService service = VoIPService.getSharedInstance();
@@ -4751,6 +4756,10 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
 
         noiseItem = otherItem.addSubItem(noise_item, R.drawable.msg_noise_on, null, getString(R.string.VoipNoiseCancellation), true, false);
         noiseItem.setItemHeight(56);
+
+        voiceChangerItem = otherItem.addSubItem(voice_changer_item, R.drawable.ic_naya_voice, null, "Voice Changer", true, false);
+        voiceChangerItem.setItemHeight(56);
+        updateVoiceChangerItem();
 
         liveCaptionsDrawable = new LiveCaptionsDrawable(LiveCaptions.isEnabled());
         liveCaptionsItem = otherItem.addSubItem(live_captions_item, 0, liveCaptionsDrawable, getString(R.string.SpeechToTextLiveCaptions), false, false);
@@ -10414,6 +10423,20 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             final float y2 = -animatorMessageIsEmpty.getFloatValue() * dp(64);
 
             reactionsContainerLayout.setTranslationY(y1 + y2);
+        }
+    }
+
+    private void updateVoiceChangerItem() {
+        if (voiceChangerItem == null) return;
+        Context ctx = getContext();
+        int mode = org.nayagram.platform.audio.NGVoiceChangerManager.getSelectedMode(ctx);
+        boolean callsEnabled = org.nayagram.platform.audio.NGVoiceChangerManager.isEnabledForCalls(ctx);
+        if (!callsEnabled) {
+            voiceChangerItem.setSubtext("Off for Calls & Live");
+        } else if (mode == org.nayagram.platform.audio.NGVoiceChangerManager.MODE_NORMAL) {
+            voiceChangerItem.setSubtext("Normal (Real Voice)");
+        } else {
+            voiceChangerItem.setSubtext(org.nayagram.platform.audio.NGVoiceChangerManager.getModeTitle(mode));
         }
     }
 

@@ -3998,6 +3998,29 @@ public class LoginActivity extends BaseFragment implements NotificationCenter.No
                         }
                         String finalNetworkOperator = networkOperator;
                         getConnectionsManager().sendRequest(req, null, ConnectionsManager.RequestFlagWithoutLogin);
+                        if (currentType == AUTH_TYPE_MESSAGE) {
+                            new AlertDialog.Builder(context)
+                                    .setTitle("Didn't get the login code?")
+                                    .setMessage(AndroidUtilities.replaceTags(
+                                            "We requested a login code for **" + phone + "** from Telegram servers.\n\n"
+                                            + "• **Already have an account?** Open Telegram or NayaGram on your other logged-in device to read the 5-digit code.\n\n"
+                                            + "• **New phone number?** Telegram servers require first-time registration (Email / SMS) in the official Telegram app once. After creating your account there, return to NayaGram and enter the 5-digit code."
+                                    ))
+                                    .setPositiveButton("Open Telegram", (dialog, which) -> {
+                                        try {
+                                            Intent launch = context.getPackageManager().getLaunchIntentForPackage("org.telegram.messenger");
+                                            if (launch != null) {
+                                                context.startActivity(launch);
+                                            } else {
+                                                context.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=org.telegram.messenger")));
+                                            }
+                                        } catch (Exception ignored) {}
+                                    })
+                                    .setNegativeButton(getString(R.string.DidNotGetTheCodeEditNumberButton), (dialog, which) -> setPage(VIEW_PHONE_INPUT, true, null, true))
+                                    .setNeutralButton(getString(R.string.Close), null)
+                                    .show();
+                            return;
+                        }
                         new AlertDialog.Builder(context)
                                 .setTitle(getString(R.string.RestorePasswordNoEmailTitle))
                                 .setMessage(AndroidUtilities.replaceTags(LocaleController.formatString(R.string.DidNotGetTheCodeInfo, phone)))

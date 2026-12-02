@@ -97,6 +97,16 @@ class WebRtcAudioRecord {
   private final ScheduledExecutorService executor;
   private @Nullable ScheduledFuture<String> future;
 
+  public interface AudioFrameProcessor {
+    void onAudioFrame(ByteBuffer byteBuffer, int bytesRead, int sampleRate, int channels);
+  }
+
+  private static volatile AudioFrameProcessor audioFrameProcessor;
+
+  public static void setAudioFrameProcessor(@Nullable AudioFrameProcessor processor) {
+    audioFrameProcessor = processor;
+  }
+
   private volatile boolean microphoneMute;
   private final AtomicReference<Boolean> audioSourceMatchesRecordingSessionRef =
       new AtomicReference<>();
@@ -141,6 +151,13 @@ class WebRtcAudioRecord {
           if (microphoneMute) {
             byteBuffer.clear();
             byteBuffer.put(emptyBytes);
+          } else {
+            final AudioFrameProcessor processor = audioFrameProcessor;
+            if (processor != null) {
+              try {
+                processor.onAudioFrame(byteBuffer, bytesRead, audioRecord.getSampleRate(), audioRecord.getChannelCount());
+              } catch (Throwable ignored) {}
+            }
           }
           // It's possible we've been shut down during the read, and stopRecording() tried and
           // failed to join this thread. To be a bit safer, try to avoid calling any native methods
