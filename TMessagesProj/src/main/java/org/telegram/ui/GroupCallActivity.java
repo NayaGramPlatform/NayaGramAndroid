@@ -2273,7 +2273,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                     updateLiveCaptionsItem(true);
                     updateLiveCaptions();
                 } else if (id == voice_changer_item) {
-                    org.nayagram.platform.audio.NGVoiceChangerManager.showDialog(getContext(), this::updateVoiceChangerItem);
+                    org.nayagram.platform.audio.NGVoiceChangerManager.showDialog(getContext(), GroupCallActivity.this::updateVoiceChangerItem);
                 } else if (id == noise_item) {
                     SharedConfig.toggleNoiseSupression();
                     VoIPService service = VoIPService.getSharedInstance();
