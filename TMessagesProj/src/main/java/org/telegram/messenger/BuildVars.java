@@ -25,7 +25,7 @@ public class BuildVars {
     public static boolean CHECK_UPDATES = true;
     public static boolean NO_SCOPED_STORAGE = Build.VERSION.SDK_INT <= 29;
     /** Internal NayaGram number. Play's uploaded versionCode is this times 10 plus the ABI digit. */
-    public static final int BUILD_VERSION = 4112;
+    public static final int BUILD_VERSION = 4113;
     public static String BUILD_VERSION_STRING = BuildConfig.BUILD_VERSION_STRING;
 
     // Injected at build time from TELEGRAM_API_ID / TELEGRAM_API_HASH env or -P flags.
@@ -51,6 +51,7 @@ public class BuildVars {
         return false;
     }
 
+    // works only on official app ids, disable on your forks
     public static boolean SUPPORTS_PASSKEYS = false;
     public static boolean SUPPORTS_FPNV = false;
 
@@ -80,7 +81,7 @@ public class BuildVars {
         }
         for (ProductDetails.SubscriptionOfferDetails offerDetails : BillingController.PREMIUM_PRODUCT_DETAILS.getSubscriptionOfferDetails()) {
             for (ProductDetails.PricingPhase phase : offerDetails.getPricingPhases().getPricingPhaseList()) {
-                for (String cur : MessagesController.getInstance(UserConfig.selectedAccount).directPaymentsCurrency) {
+                for (String cur : MessagesController.getInstance(UserConfig.selectedAccount).config.directPaymentsCurrency.get()) {
                     if (Objects.equals(phase.getPriceCurrencyCode(), cur)) {
                         return true;
                     }

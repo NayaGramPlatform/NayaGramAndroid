@@ -12,8 +12,7 @@
 -keep @androidx.annotation.Keep class * { *; }
 -keepclasseswithmembers class * { @androidx.annotation.Keep *; }
 
--keep class org.webrtc.* { *; }
--keep class org.webrtc.audio.* { *; }
+# org.webrtc and org.jni_zero: TMessagesProj_Modules/webrtc/consumer-rules.pro
 -keep class org.webrtc.voiceengine.* { *; }
 -keepclasseswithmembers,includedescriptorclasses class org.telegram.messenger.* {
     native <methods>;
@@ -54,6 +53,8 @@
 -keepclasseswithmembers,includedescriptorclasses class org.telegram.utils.twidget.WidgetEngineService {
     native <methods>;
 }
+# The app zygote instantiates it by the name in the manifest (android:zygotePreloadName).
+-keep class org.telegram.utils.twidget.WidgetEnginePreload { *; }
 
 # Huawei Services
 -keep class com.huawei.hianalytics.**{ *; }
