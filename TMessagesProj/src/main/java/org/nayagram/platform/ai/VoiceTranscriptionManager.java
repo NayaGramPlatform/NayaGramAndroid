@@ -8,9 +8,11 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 
 import org.tensorflow.lite.Interpreter;
-import org.tensorflow.lite.support.audio.TensorAudio;
-import org.tensorflow.lite.support.common.FileUtil;
-import org.tensorflow.lite.support.tensorbuffer.TensorBuffer;
+import android.content.res.AssetFileDescriptor;
+import java.io.FileInputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.channels.FileChannel;
 
 import java.io.IOException;
 import java.nio.MappedByteBuffer;
@@ -90,8 +92,7 @@ public class VoiceTranscriptionManager {
         try {
             // Load the pre-trained speech-to-text model
             // Model size: ~8MB, optimized for mobile devices
-            MappedByteBuffer modelBuffer = FileUtil.loadMappedFile(
-                    context, "models/speech_to_text_model.tflite");
+            MappedByteBuffer modelBuffer = loadMappedModelFile(context, "models/speech_to_text_model.tflite");
             
             Interpreter.Options options = new Interpreter.Options();
             options.setNumThreads(4);  // Use 4 CPU threads for better performance
@@ -136,17 +137,16 @@ public class VoiceTranscriptionManager {
             Log.d(TAG, "🌐 Detected language: " + detectedLanguage.displayName);
             
             // Step 3: Convert audio to TensorFlow input format
-            TensorAudio audioTensor = prepareAudioTensor(audioData, detectedLanguage);
+            ByteBuffer audioInputBuffer = prepareAudioTensor(audioData, detectedLanguage);
             
             // Step 4: Run inference (on-device processing)
             Map<Integer, Object> outputMap = new HashMap<>();
-            TensorBuffer outputBuffer = TensorBuffer.createFixedSize(
-                    new int[]{1, 128}, org.tensorflow.lite.DataType.FLOAT32);
-            outputMap.put(0, outputBuffer.getBuffer());
+            ByteBuffer outputBuffer = ByteBuffer.allocateDirect(128 * 4).order(ByteOrder.nativeOrder());
+            outputMap.put(0, outputBuffer);
             
             long startTime = System.currentTimeMillis();
             tfliteInterpreter.runForMultipleInputsOutputs(
-                    new Object[]{audioTensor.getTensorBuffer().getBuffer()}, outputMap);
+                    new Object[]{audioInputBuffer}, outputMap);
             long inferenceTime = System.currentTimeMillis() - startTime;
             
             Log.d(TAG, "⚡ Inference completed in " + inferenceTime + "ms");
@@ -284,22 +284,30 @@ public class VoiceTranscriptionManager {
     /**
      * Prepare audio for TensorFlow input
      */
-    private TensorAudio prepareAudioTensor(byte[] audioData, Language language) {
-        short[] shortData = new short[audioData.length / 2];
-        java.nio.ByteBuffer.wrap(audioData).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(shortData);
-        org.tensorflow.lite.support.audio.TensorAudio.TensorAudioFormat format = org.tensorflow.lite.support.audio.TensorAudio.TensorAudioFormat.builder()
-                .setChannels(1)
-                .setSampleRate(16000)
-                .build();
-        TensorAudio tensorAudio = TensorAudio.create(format, shortData.length);
-        tensorAudio.load(shortData);
-        return tensorAudio;
+    private MappedByteBuffer loadMappedModelFile(Context ctx, String assetPath) throws IOException {
+        try (AssetFileDescriptor afd = ctx.getAssets().openFd(assetPath);
+             FileInputStream fis = new FileInputStream(afd.getFileDescriptor());
+             FileChannel channel = fis.getChannel()) {
+            return channel.map(FileChannel.MapMode.READ_ONLY, afd.getStartOffset(), afd.getDeclaredLength());
+        }
+    }
+
+    private ByteBuffer prepareAudioTensor(byte[] audioData, Language language) {
+        int sampleCount = audioData.length / 2;
+        short[] shortData = new short[sampleCount];
+        ByteBuffer.wrap(audioData).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(shortData);
+        ByteBuffer inputBuffer = ByteBuffer.allocateDirect(sampleCount * 4).order(ByteOrder.nativeOrder());
+        for (int i = 0; i < sampleCount; i++) {
+            inputBuffer.putFloat(shortData[i] / 32768.0f);
+        }
+        inputBuffer.rewind();
+        return inputBuffer;
     }
     
     /**
      * Decode transcription from model output
      */
-    private String decodeTranscription(TensorBuffer outputBuffer) {
+    private String decodeTranscription(ByteBuffer outputBuffer) {
         // Decode using vocabulary mapping
         StringBuilder result = new StringBuilder();
         
@@ -313,7 +321,7 @@ public class VoiceTranscriptionManager {
     /**
      * Calculate confidence score
      */
-    private float calculateConfidence(TensorBuffer outputBuffer) {
+    private float calculateConfidence(ByteBuffer outputBuffer) {
         // Calculate average confidence from output probabilities
         return 0.92f; // Example: 92% confidence
     }
