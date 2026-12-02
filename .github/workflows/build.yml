@@ -180,6 +180,11 @@ jobs:
           print(f"Optimized {converted_webp} PNG->WebP and crushed {crushed_png} PNGs; saved {saved_bytes / 1048576:.2f} MB")
           PY
 
+      - name: Compile Java Sources (Fast Fail Check)
+        run: |
+          ./gradlew :TMessagesProj:compileReleaseJavaWithJavac \
+            --no-build-cache --stacktrace
+
       - name: Assemble VoIP Native Libs (Fat Release, no cache)
         run: |
           ./gradlew :TMessagesProj:assembleAfatRelease \
@@ -202,7 +207,7 @@ jobs:
             -PRELEASE_KEY_PASSWORD="$KEY_PASS" \
             -PRELEASE_KEY_ALIAS="$KEY_ALIAS" \
             -PRELEASE_KEYSTORE_PATH="$RELEASE_KEYSTORE_PATH" \
-            --no-build-cache --rerun-tasks --stacktrace
+            --no-build-cache --stacktrace
 
       - name: Verify freshly built native libraries in AAB (including 16 KB alignment)
         run: |
