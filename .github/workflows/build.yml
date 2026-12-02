@@ -183,6 +183,8 @@ jobs:
       - name: Compile Java Sources (Fast Fail Check)
         run: |
           ./gradlew :TMessagesProj:compileReleaseJavaWithJavac \
+            :TMessagesProj_App:processBundleAfat_SDK23ReleaseMainManifest \
+            :TMessagesProj_App:processBundleAfat_SDK23ReleaseResources \
             --no-build-cache --stacktrace
 
       - name: Assemble VoIP Native Libs (Fat Release, no cache)
