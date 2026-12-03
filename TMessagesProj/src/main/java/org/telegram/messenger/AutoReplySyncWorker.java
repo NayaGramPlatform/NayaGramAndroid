@@ -65,7 +65,6 @@ public class AutoReplySyncWorker extends Worker {
                     ApplicationLoader.postInitApplication();
                     if (AutoReplyManager.getInstance().isAutoReplyEnabled()) {
                         AutoReplyManager.getInstance().ensureBackgroundKeepAlive();
-                        ApplicationLoader.startPushService();
                         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
                             if (UserConfig.getInstance(a).isClientActivated()) {
                                 ConnectionsManager cm = ConnectionsManager.getInstance(a);

@@ -16,22 +16,22 @@ public class AppStartReceiver extends BroadcastReceiver {
 
     @Override
     public void onReceive(Context context, Intent intent) {
-        if (intent == null) return;
+        if (intent == null) {
+            return;
+        }
         String action = intent.getAction();
         if (Intent.ACTION_BOOT_COMPLETED.equals(action)
-                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
-                || "org.nayagram.platform.start".equals(action)) {
+                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+            // Android 15+ (targetSdk >= 35) strictly forbids starting restricted foreground
+            // service types (dataSync, camera, microphone, mediaPlayback, mediaProjection)
+            // from BOOT_COMPLETED broadcast receivers. Only enforce passcode lock here;
+            // FCM push and WorkManager handle background wake-ups safely after reboot.
             AndroidUtilities.runOnUIThread(() -> {
                 try {
                     SharedConfig.loadConfig();
                     if (SharedConfig.passcodeHash.length() > 0) {
                         SharedConfig.appLocked = true;
                         SharedConfig.saveConfig();
-                    }
-                    ApplicationLoader.postInitApplication();
-                    ApplicationLoader.startPushService();
-                    if (AutoReplyManager.getInstance().isAutoReplyEnabled()) {
-                        AutoReplySyncWorker.schedule(context);
                     }
                 } catch (Throwable t) {
                     FileLog.e("AppStartReceiver error", t);

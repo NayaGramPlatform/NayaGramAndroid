@@ -5802,7 +5802,10 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 	private boolean startForegroundSafe(int id, Notification notification) {
 		foregroundId = id;
 		foregroundNotification = notification;
-		if (notification == null) {
+		if (notification == null || currentState == STATE_ENDED) {
+			return false;
+		}
+		if (privateCall == null && groupCall == null && callIShouldHavePutIntoIntent == null) {
 			return false;
 		}
 		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
@@ -5821,6 +5824,9 @@ public class VoIPService extends Service implements SensorEventListener, AudioMa
 			return true;
 		} catch (Throwable t) {
 			android.util.Log.e("NayaGramCall", "startForegroundSafe typed", t);
+			if (Build.VERSION.SDK_INT >= 31 && t instanceof android.app.ForegroundServiceStartNotAllowedException) {
+				return false;
+			}
 		}
 		// MEDIA_PLAYBACK is the least restricted type; keeps the call service alive if the richer type is refused.
 		try {

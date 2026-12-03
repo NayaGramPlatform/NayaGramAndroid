@@ -417,16 +417,7 @@ public class ApplicationLoader extends Application {
         if (enabled) {
             try {
                 Intent serviceIntent = new Intent(applicationContext, NotificationsService.class);
-                if (autoReplyEnabled) {
-                    serviceIntent.putExtra(NotificationsService.EXTRA_START_FOREGROUND, true);
-                    if (Build.VERSION.SDK_INT >= 26) {
-                        applicationContext.startForegroundService(serviceIntent);
-                    } else {
-                        applicationContext.startService(serviceIntent);
-                    }
-                } else {
-                    applicationContext.startService(serviceIntent);
-                }
+                applicationContext.startService(serviceIntent);
             } catch (Throwable ignore) {
                 if (autoReplyEnabled) {
                     try {
