@@ -20,9 +20,26 @@ jobs:
       TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH || 'b18441a1ed607e10a39fb2141292de76' }}
 
     steps:
-      - name: Free Disk Space
+      - name: Free Disk Space & Tune Runner Memory
         run: |
-          sudo rm -rf /usr/share/dotnet || true
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/share/swift || true
+          TOTAL_RAM_MB=$(free -m | awk '/^Mem:/ {print $2}')
+          CPU_CORES=$(nproc)
+          echo "Runner specs: ${CPU_CORES} vCPU, ${TOTAL_RAM_MB} MB RAM"
+          if [ "$TOTAL_RAM_MB" -lt 12000 ]; then
+            echo "Private 7GB runner detected: enabling 8GB swap and safe 4GB Gradle heap"
+            sudo swapoff -a || true
+            sudo fallocate -l 8G /swapfile
+            sudo chmod 600 /swapfile
+            sudo mkswap /swapfile
+            sudo swapon /swapfile
+            echo "GRADLE_JVM_ARGS=-Xmx4096M -XX:MaxMetaspaceSize=768m -XX:+UseG1GC" >> "$GITHUB_ENV"
+            echo "GRADLE_WORKERS=2" >> "$GITHUB_ENV"
+          else
+            echo "GRADLE_JVM_ARGS=-Xmx6144M -XX:MaxMetaspaceSize=1024m -XX:+UseG1GC" >> "$GITHUB_ENV"
+            echo "GRADLE_WORKERS=4" >> "$GITHUB_ENV"
+          fi
+          free -h
           df -h
 
       - name: Checkout Code with Submodules
@@ -186,12 +203,16 @@ jobs:
           ./gradlew :TMessagesProj:compileReleaseJavaWithJavac \
             :TMessagesProj_App:processBundleAfat_SDK23ReleaseMainManifest \
             :TMessagesProj_App:processBundleAfat_SDK23ReleaseResources \
+            -Dorg.gradle.jvmargs="${GRADLE_JVM_ARGS}" \
+            --max-workers="${GRADLE_WORKERS}" \
             --no-build-cache --stacktrace
 
       - name: Assemble VoIP Native Libs (Fat Release, no cache)
         run: |
           ./gradlew :TMessagesProj:assembleAfatRelease \
-            --no-build-cache --rerun-tasks --stacktrace
+            -Dorg.gradle.jvmargs="${GRADLE_JVM_ARGS}" \
+            --max-workers="${GRADLE_WORKERS}" \
+            --no-build-cache --stacktrace
 
       - name: Build Release AAB
         env:
@@ -205,11 +226,14 @@ jobs:
           KEY_PASS=$(echo "${RELEASE_KEY_PASSWORD:-$STORE_PASS}" | tr -d "\r\n")
           KEY_ALIAS=$(echo "${RELEASE_KEY_ALIAS:-payagrampro_key}" | tr -d "\r\n")
           chmod +x gradlew
+          ./gradlew --stop || true
           ./gradlew :TMessagesProj_App:bundleBundleAfat_SDK23Release \
             -PRELEASE_STORE_PASSWORD="$STORE_PASS" \
             -PRELEASE_KEY_PASSWORD="$KEY_PASS" \
             -PRELEASE_KEY_ALIAS="$KEY_ALIAS" \
             -PRELEASE_KEYSTORE_PATH="$RELEASE_KEYSTORE_PATH" \
+            -Dorg.gradle.jvmargs="${GRADLE_JVM_ARGS}" \
+            --max-workers="${GRADLE_WORKERS}" \
             --no-build-cache --stacktrace
 
       - name: Verify freshly built native libraries in AAB (including 16 KB alignment)
