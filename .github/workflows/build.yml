@@ -2,9 +2,9 @@ name: Build NayaGram AAB & APK
 
 on:
   push:
-    branches: [ master, feature/nayagram-hub-step1 ]
+    branches: [ MasterPro, master, feature/nayagram-hub-step1 ]
   pull_request:
-    branches: [ master ]
+    branches: [ MasterPro, master ]
   workflow_dispatch:
 
 permissions:
@@ -355,7 +355,7 @@ jobs:
       - name: Publish Direct GitHub Release
         uses: softprops/action-gh-release@v2
         continue-on-error: true
-        if: github.ref == 'refs/heads/master'
+        if: github.ref == 'refs/heads/MasterPro' || github.ref == 'refs/heads/master'
         with:
           tag_name: "${{ env.APP_VERSION_TAG }}"
           name: "NayaGram Release v${{ env.APP_VERSION_NAME }} (Build ${{ env.APP_VERSION_CODE }})"
