@@ -336,20 +336,22 @@ jobs:
           PY
           ls -lh build_output/phone-splits build_output/play-download-size.txt
 
-      - name: Upload NayaGram Release AAB
+      - name: Upload NayaGram Release AAB (non-release branches only)
         uses: actions/upload-artifact@v4
-        if: always()
+        if: github.ref != 'refs/heads/MasterPro' && github.ref != 'refs/heads/master'
         with:
           name: NayaGram-Release-AAB
           path: build_output/NayaGram-Release.aab
+          retention-days: 1
           if-no-files-found: warn
 
-      - name: Upload NayaGram Standalone Release APK (100% Stable, Crash-Free)
+      - name: Upload NayaGram Standalone Release APK (non-release branches only)
         uses: actions/upload-artifact@v4
-        if: always()
+        if: github.ref != 'refs/heads/MasterPro' && github.ref != 'refs/heads/master'
         with:
           name: NayaGram-Release-APK
           path: build_output/NayaGram-Release.apk
+          retention-days: 1
           if-no-files-found: warn
 
       - name: Publish Direct GitHub Release
