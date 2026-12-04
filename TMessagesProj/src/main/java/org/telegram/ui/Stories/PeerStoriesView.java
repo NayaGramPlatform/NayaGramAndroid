@@ -1888,7 +1888,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                                 if (popupMenu != null) {
                                     popupMenu.dismiss();
                                 }
-                                org.nayagram.platform.audio.NGVoiceChangerManager.showDialog(getContext(), this::updateLiveVoiceButton);
+                                org.nayagram.platform.audio.NGVoiceChangerManager.showDialog(getContext(), PeerStoriesView.this::updateLiveVoiceButton);
                             });
                         }
 
@@ -3097,7 +3097,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
             ScaleStateListAnimator.apply(liveVoiceButton);
             liveVoiceButton.setOnClickListener(v -> {
                 if (LivePlayer.recording == null) return;
-                org.nayagram.platform.audio.NGVoiceChangerManager.showDialog(getContext(), this::updateLiveVoiceButton);
+                org.nayagram.platform.audio.NGVoiceChangerManager.showDialog(getContext(), PeerStoriesView.this::updateLiveVoiceButton);
             });
             updateLiveVoiceButton();
             addView(liveVoiceButton, LayoutHelper.createFrame(40, 40, Gravity.RIGHT | Gravity.BOTTOM, 7, 0, 10, 52));
