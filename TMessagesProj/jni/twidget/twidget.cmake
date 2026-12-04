@@ -81,10 +81,10 @@ function(twidget_target_sources target)
     # NDK's clang links itself.
     set_property(TARGET "${target}" APPEND PROPERTY LINK_LIBRARIES "${nova_library}")
     # Dependency include paths belong to these sources, not unrelated client components.
-    set(cxx_options "-std=c++20;-Oz;-ffunction-sections;-fdata-sections;-fexceptions;-frtti;-fno-fast-math;-fvisibility=hidden;-fvisibility-inlines-hidden")
+    set(cxx_options "-std=c++20;-Oz;-ffunction-sections;-fdata-sections;-fmerge-all-constants;-flto=thin;-fexceptions;-frtti;-fno-fast-math;-fvisibility=hidden;-fvisibility-inlines-hidden")
     set_source_files_properties(${gumbo_sources} PROPERTIES
         INCLUDE_DIRECTORIES "${litehtml}/gumbo-include;${litehtml}/gumbo-include/gumbo;${gumbo}"
-        COMPILE_OPTIONS "-std=gnu99;-Oz;-ffunction-sections;-fdata-sections;-fno-fast-math;-fvisibility=hidden;-w")
+        COMPILE_OPTIONS "-std=gnu99;-Oz;-ffunction-sections;-fdata-sections;-fmerge-all-constants;-fno-asynchronous-unwind-tables;-flto=thin;-fno-fast-math;-fvisibility=hidden;-w")
     set_source_files_properties(${sandbox_sources} PROPERTIES
         INCLUDE_DIRECTORIES "${sandbox_includes}"
         COMPILE_DEFINITIONS "${sandbox_definitions}"
@@ -119,6 +119,6 @@ function(twidget_client_sources target)
         "${_TWIDGET_BRIDGE_DIR}/twidget-client.cpp")
     target_include_directories(twidget_client PRIVATE "${sandbox}/include" "${core}")
     set_target_properties(twidget_client PROPERTIES CXX_STANDARD 20 CXX_STANDARD_REQUIRED ON)
-    target_compile_options(twidget_client PRIVATE -Oz -ffunction-sections -fdata-sections -fexceptions -frtti -fno-fast-math -fvisibility=hidden -fvisibility-inlines-hidden)
+    target_compile_options(twidget_client PRIVATE -Oz -ffunction-sections -fdata-sections -fmerge-all-constants -flto=thin -fexceptions -frtti -fno-fast-math -fvisibility=hidden -fvisibility-inlines-hidden)
     target_sources("${target}" PRIVATE $<TARGET_OBJECTS:twidget_client>)
 endfunction()

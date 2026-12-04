@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.6.0)
 
 # the voip targets get C++20 from their CXX_STANDARD (end of file); these flags reach every later target too
-set(CMAKE_CXX_FLAGS "-std=c++17 -DANDROID -g -ffunction-sections -fdata-sections -fvisibility=hidden -fvisibility-inlines-hidden")
+set(CMAKE_CXX_FLAGS "-std=c++17 -DANDROID -g -ffunction-sections -fdata-sections -fvisibility=hidden -fvisibility-inlines-hidden -fmerge-all-constants -flto=thin")
 
 include(${CMAKE_CURRENT_LIST_DIR}/webrtc_sources.cmake)
 
@@ -44,7 +44,7 @@ add_library(rnnoise STATIC
         voip/rnnoise/src/rnn_reader.c
         voip/rnnoise/src/rnn.c)
 target_compile_options(rnnoise PUBLIC
-        -Wall -finline-functions -fno-strict-aliasing -O3 -frtti -Wno-unknown-pragmas -funroll-loops -fexceptions -fno-math-errno)
+        -Wall -fno-strict-aliasing -Os -Wno-unknown-pragmas -fno-math-errno -fno-asynchronous-unwind-tables)
 set_target_properties(rnnoise PROPERTIES
         ANDROID_ARM_MODE arm)
 target_compile_definitions(rnnoise PRIVATE
@@ -132,7 +132,7 @@ add_library(tgcalls_tp STATIC
         third_party/pffft/src/pffft.c
 )
 target_compile_options(tgcalls_tp PUBLIC
-        -finline-functions -ffast-math -Os )
+        -ffast-math -Oz -fno-asynchronous-unwind-tables )
 set_target_properties(tgcalls_tp PROPERTIES
         ANDROID_ARM_MODE arm)
 target_compile_definitions(tgcalls_tp PUBLIC
@@ -159,7 +159,7 @@ add_library(tgcalls STATIC
         ${WEBRTC_SOURCES}
 )
 target_compile_options(tgcalls PUBLIC
-        -Wall -Os -finline-functions -ffast-math)
+        -Wall -Oz -fno-asynchronous-unwind-tables -ffast-math)
 set_target_properties(tgcalls PROPERTIES
         ANDROID_ARM_MODE arm)
 target_compile_definitions(tgcalls PUBLIC
@@ -260,7 +260,7 @@ add_library(voipandroid STATIC
         ${WEBRTC_ANDROID_SDK_SOURCES}
 )
 target_compile_options(voipandroid PUBLIC
-        -Wall -Os -finline-functions -ffast-math -fexceptions)
+        -Wall -Oz -ffast-math -fexceptions)
 set_target_properties(voipandroid PROPERTIES
         ANDROID_ARM_MODE arm)
 target_compile_definitions(voipandroid PUBLIC

@@ -1936,6 +1936,7 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
     private StoryModeTabs modeSwitcherView;
     private FlashViews.ImageViewInvertable rotateButton;
     private FlashViews.ImageViewInvertable liveSettingsButton;
+    private FlashViews.ImageViewInvertable liveVoiceChangerButton;
     private HintTextView hintTextView;
     private HintTextView collageHintTextView;
     private ZoomControlView zoomControlView;
@@ -3086,6 +3087,18 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
         flashViews.add(liveSettingsButton);
         liveSettingsButton.setOnClickListener(v -> {
             startLive();
+        });
+
+        liveVoiceChangerButton = new FlashViews.ImageViewInvertable(context);
+        liveVoiceChangerButton.setContentDescription("Voice Changer");
+        liveVoiceChangerButton.setImageResource(R.drawable.ic_naya_voice);
+        liveVoiceChangerButton.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        liveVoiceChangerButton.setPadding(dp(7), dp(7), dp(7), dp(7));
+        updateLiveVoiceChangerButton();
+        navbarContainer.addView(liveVoiceChangerButton, LayoutHelper.createFrame(34, 34, Gravity.RIGHT | Gravity.CENTER_VERTICAL, 12, 0, 56, 4));
+        flashViews.add(liveVoiceChangerButton);
+        liveVoiceChangerButton.setOnClickListener(v -> {
+            org.nayagram.platform.audio.NGVoiceChangerManager.showDialog(context, this::updateLiveVoiceChangerButton);
         });
 
         hintTextView = new HintTextView(context);
@@ -7891,7 +7904,22 @@ public class StoryRecorder implements NotificationCenter.NotificationCenterDeleg
         animateRecording(animatedRecording, animated);
 
         AndroidUtilities.updateViewShow(liveSettingsButton, mode == MODE_LIVE && currentPage == PAGE_CAMERA);
+        AndroidUtilities.updateViewShow(liveVoiceChangerButton, mode == MODE_LIVE && currentPage == PAGE_CAMERA);
+        if (mode == MODE_LIVE && currentPage == PAGE_CAMERA) {
+            updateLiveVoiceChangerButton();
+        }
         AndroidUtilities.updateViewShow(rotateButton, mode == MODE_LIVE && currentPage == PAGE_CAMERA);
+    }
+
+    private void updateLiveVoiceChangerButton() {
+        if (liveVoiceChangerButton == null) return;
+        boolean active = org.nayagram.platform.audio.NGVoiceChangerManager.isActiveForCalls(liveVoiceChangerButton.getContext());
+        android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+        bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        bg.setColor(active ? 0x4438BDF8 : 0x2EFFFFFF);
+        bg.setStroke(dp(1.2f), active ? 0xFF38BDF8 : 0x88FFFFFF);
+        liveVoiceChangerButton.setBackground(bg);
+        liveVoiceChangerButton.setColorFilter(new PorterDuffColorFilter(active ? 0xFF38BDF8 : Color.WHITE, PorterDuff.Mode.SRC_IN));
     }
 
     private void updateActionBarButtonsOffsets() {

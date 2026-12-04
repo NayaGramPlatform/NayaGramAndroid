@@ -207,7 +207,7 @@ jobs:
                           if webp_p.exists():
                               continue
                           r = subprocess.run(
-                              ["cwebp", "-q", "90", "-alpha_q", "95", "-m", "6", "-quiet", str(p), "-o", str(webp_p)],
+                              ["cwebp", "-q", "82", "-alpha_q", "90", "-m", "6", "-quiet", str(p), "-o", str(webp_p)],
                               check=False,
                           )
                           if r.returncode == 0 and webp_p.exists():

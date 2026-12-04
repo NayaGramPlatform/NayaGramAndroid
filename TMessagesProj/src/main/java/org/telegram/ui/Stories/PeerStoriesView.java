@@ -323,6 +323,7 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
     private PaidReactionButton.PaidReactionButtonEffectsView starsButtonEffectsView;
     private PaidReactionButton starsButton;
     private MuteButton muteButton;
+    private ImageView liveVoiceButton;
     ChatActivityEnterView chatActivityEnterView;
     ChatActivitySideControlsButtonsLayout sideControlsButtonsLayout;
     HintView2 highlightMessageHintView;
@@ -1875,6 +1876,20 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                                     popupMenu.dismiss();
                                 }
                             });
+
+                            int ngMode = org.nayagram.platform.audio.NGVoiceChangerManager.getSelectedMode(getContext());
+                            boolean ngLiveActive = org.nayagram.platform.audio.NGVoiceChangerManager.isActiveForCalls(getContext());
+                            ActionBarMenuSubItem voiceItem = ActionBarMenuItem.addItem(popupLayout, R.drawable.ic_naya_voice, "Voice Changer", false, resourcesProvider);
+                            voiceItem.setItemHeight(56);
+                            voiceItem.setSubtext(ngLiveActive ? (org.nayagram.platform.audio.NGVoiceChangerManager.getModeTitle(ngMode) + " • Active") : "Real Voice • Tap to change");
+                            voiceItem.setColors(0xFFFFFFFF, ngLiveActive ? 0xFF38BDF8 : 0xFFFFFFFF);
+                            voiceItem.setSubtextColor(ngLiveActive ? 0xFF38BDF8 : 0xFFB8C7D9);
+                            voiceItem.setOnClickListener(v -> {
+                                if (popupMenu != null) {
+                                    popupMenu.dismiss();
+                                }
+                                org.nayagram.platform.audio.NGVoiceChangerManager.showDialog(getContext(), this::updateLiveVoiceButton);
+                            });
                         }
 
                         if (currentStory.isLive) {
@@ -3072,6 +3087,32 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
         muteButton.setMuted(LivePlayer.recording != null && LivePlayer.recording.isMuted(), false);
         muteButton.setConnected(LivePlayer.recording == null || LivePlayer.recording.isConnected(), false);
         addView(muteButton, LayoutHelper.createFrame(38 + 8, 38 + 4, Gravity.RIGHT | Gravity.BOTTOM, 7, 0, 7, 3));
+
+        if (liveVoiceButton == null) {
+            liveVoiceButton = new ImageView(getContext());
+            liveVoiceButton.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+            liveVoiceButton.setPadding(dp(9), dp(9), dp(9), dp(9));
+            liveVoiceButton.setImageResource(R.drawable.ic_naya_voice);
+            liveVoiceButton.setContentDescription("Voice Changer");
+            ScaleStateListAnimator.apply(liveVoiceButton);
+            liveVoiceButton.setOnClickListener(v -> {
+                if (LivePlayer.recording == null) return;
+                org.nayagram.platform.audio.NGVoiceChangerManager.showDialog(getContext(), this::updateLiveVoiceButton);
+            });
+            updateLiveVoiceButton();
+            addView(liveVoiceButton, LayoutHelper.createFrame(40, 40, Gravity.RIGHT | Gravity.BOTTOM, 7, 0, 10, 52));
+        }
+    }
+
+    private void updateLiveVoiceButton() {
+        if (liveVoiceButton == null || getContext() == null) return;
+        boolean active = org.nayagram.platform.audio.NGVoiceChangerManager.isActiveForCalls(getContext());
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(active ? 0xDD0B3550 : 0xCC1E242B);
+        bg.setStroke(dp(1.5f), active ? 0xFF38BDF8 : 0x99FFFFFF);
+        liveVoiceButton.setBackground(bg);
+        liveVoiceButton.setColorFilter(new PorterDuffColorFilter(active ? 0xFF38BDF8 : Color.WHITE, PorterDuff.Mode.SRC_IN));
     }
 
     private boolean disabledPaidFeatures(boolean messaging /* or star reactions */) {
@@ -5477,9 +5518,16 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
             commentButton.setCount(liveCommentsView.getUnreadMessagesCount());
         }
         if (muteButton != null) {
-            muteButton.setVisibility(!unsupported && currentStory.isLive && LivePlayer.recording != null && currentStory.isThisCall(LivePlayer.recording.getCallId()) ? View.VISIBLE : View.GONE);
+            final boolean isBroadcastingLive = !unsupported && currentStory.isLive && LivePlayer.recording != null && currentStory.isThisCall(LivePlayer.recording.getCallId());
+            muteButton.setVisibility(isBroadcastingLive ? View.VISIBLE : View.GONE);
             muteButton.setMuted(LivePlayer.recording != null && LivePlayer.recording.isMuted(), true);
             muteButton.setConnected(LivePlayer.recording == null || LivePlayer.recording.isConnected(), true);
+            if (liveVoiceButton != null) {
+                liveVoiceButton.setVisibility(isBroadcastingLive ? View.VISIBLE : View.GONE);
+                if (isBroadcastingLive) {
+                    updateLiveVoiceButton();
+                }
+            }
         }
         if (starsButton != null) {
             starsButtonEffectsView.setVisibility(!unsupported && currentStory.isLive ? View.VISIBLE : View.GONE);
@@ -7570,13 +7618,13 @@ public class PeerStoriesView extends SizeNotifierFrameLayout implements Notifica
                 hintView.updatePosition();
             } else if (child != instantCameraView && child != storyContainer && child != shareButton && child != bottomActionsLinearLayout && child != repostButtonContainer && child != mediaBanTooltip && child != highlightMessageHintView && child != likeButtonContainer && (likesReactionLayout == null || likesReactionLayout.getReactionsWindow() == null || child != likesReactionLayout.getReactionsWindow().windowView)) {
                 float keyboard = progressToKeyboard;
-                if (child == commentButton || child == starsButton || child == muteButton || child == starsButtonEffectsView) {
+                if (child == commentButton || child == starsButton || child == muteButton || child == liveVoiceButton || child == starsButtonEffectsView) {
                     keyboard = 0f;
                 }
 
                 float alpha;
                 float translationY = -enterViewBottomOffset * (1f - keyboard) - dp(7) * keyboard - animatingKeyboardHeight - dp(8) * (1f - keyboard) - dp(20) * storyViewer.swipeToReplyProgress;
-                if (child == commentButton || child == starsButton || child == muteButton || child == starsButtonEffectsView) {
+                if (child == commentButton || child == starsButton || child == muteButton || child == liveVoiceButton || child == starsButtonEffectsView) {
                     translationY += animatingKeyboardHeight;
                 }
                 if (BIG_SCREEN) {

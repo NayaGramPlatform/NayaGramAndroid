@@ -510,7 +510,7 @@ public class VoIPFragment implements
         ((FrameLayout.LayoutParams) acceptDeclineView.getLayoutParams()).bottomMargin = lastInsets.getSystemWindowInsetBottom();
         ((FrameLayout.LayoutParams) backIcon.getLayoutParams()).topMargin = lastInsets.getSystemWindowInsetTop();
         if (voiceChangerIcon != null) {
-            ((FrameLayout.LayoutParams) voiceChangerIcon.getLayoutParams()).topMargin = dp(56) + lastInsets.getSystemWindowInsetTop();
+            ((FrameLayout.LayoutParams) voiceChangerIcon.getLayoutParams()).topMargin = dp(62) + lastInsets.getSystemWindowInsetTop();
         }
         ((FrameLayout.LayoutParams) addIcon.getLayoutParams()).topMargin = lastInsets.getSystemWindowInsetTop();
         ((FrameLayout.LayoutParams) speakerPhoneIcon.getLayoutParams()).topMargin = dp(56) + lastInsets.getSystemWindowInsetTop();
@@ -1168,12 +1168,12 @@ public class VoIPFragment implements
         ScaleStateListAnimator.apply(backIcon);
 
         voiceChangerIcon = new ImageView(context);
-        voiceChangerIcon.setBackground(Theme.createSelectorDrawable(ColorUtils.setAlphaComponent(Color.WHITE, (int) (255 * 0.3f))));
+        voiceChangerIcon.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
         voiceChangerIcon.setImageResource(R.drawable.ic_naya_voice);
-        voiceChangerIcon.setPadding(dp(15), dp(15), dp(15), dp(15));
+        voiceChangerIcon.setPadding(dp(10), dp(10), dp(10), dp(10));
         voiceChangerIcon.setContentDescription("Voice Changer");
         updateVoiceChangerIcon();
-        frameLayout.addView(voiceChangerIcon, LayoutHelper.createFrame(56, 56, Gravity.TOP | Gravity.LEFT, 0, 56, 0, 0));
+        frameLayout.addView(voiceChangerIcon, LayoutHelper.createFrame(44, 44, Gravity.TOP | Gravity.LEFT, 10, 62, 0, 0));
         ScaleStateListAnimator.apply(voiceChangerIcon);
         voiceChangerIcon.setOnClickListener(v -> {
             if (lockOnScreen) return;
@@ -1292,6 +1292,11 @@ public class VoIPFragment implements
     private void updateVoiceChangerIcon() {
         if (voiceChangerIcon == null) return;
         boolean active = org.nayagram.platform.audio.NGVoiceChangerManager.isActiveForCalls(activity);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(active ? 0x4438BDF8 : 0x33000000);
+        bg.setStroke(dp(1.4f), active ? 0xFF38BDF8 : 0x88FFFFFF);
+        voiceChangerIcon.setBackground(bg);
         voiceChangerIcon.setColorFilter(new android.graphics.PorterDuffColorFilter(active ? 0xFF38BDF8 : Color.WHITE, android.graphics.PorterDuff.Mode.SRC_IN));
     }
 

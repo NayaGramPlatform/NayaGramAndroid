@@ -383,6 +383,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
     private final LinearLayout titleLayout;
     private final ActionBarMenuItem otherItem;
     private final ActionBarMenuItem pipItem;
+    private ActionBarMenuItem voiceChangerHeaderItem;
     private final ActionBarMenuItem screenShareItem;
     private final ActionBarMenuSubItem inviteItem;
     private final ActionBarMenuSubItem editTitleItem;
@@ -4611,6 +4612,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
                 }
             }
             updateItems();
+            updateVoiceChangerItem();
             otherItem.toggleSubMenu();
         });
         otherItem.setPopupItemsColor(Theme.getColor(Theme.key_voipgroup_actionBarItems), false);
@@ -4704,9 +4706,23 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         containerView.addView(titleLayout, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT, 23, 0, 48, 0));
         containerView.addView(actionBar, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 0, 0, 0, 0));
 
+        voiceChangerHeaderItem = new ActionBarMenuItem(context, null, 0, Color.WHITE);
+        voiceChangerHeaderItem.setLongClickEnabled(false);
+        voiceChangerHeaderItem.setIcon(R.drawable.ic_naya_voice);
+        voiceChangerHeaderItem.setContentDescription("Voice Changer");
+        voiceChangerHeaderItem.setOnClickListener(v -> {
+            if (call == null || renderersContainer.inFullscreenMode) {
+                return;
+            }
+            org.nayagram.platform.audio.NGVoiceChangerManager.showDialog(getContext(), GroupCallActivity.this::updateVoiceChangerItem);
+        });
+        ScaleStateListAnimator.apply(voiceChangerHeaderItem);
+
         menuItemsContainer = new LinearLayout(context);
         menuItemsContainer.setOrientation(LinearLayout.HORIZONTAL);
+        menuItemsContainer.setGravity(Gravity.CENTER_VERTICAL);
         menuItemsContainer.addView(screenShareItem, LayoutHelper.createLinear(48, 48));
+        menuItemsContainer.addView(voiceChangerHeaderItem, LayoutHelper.createLinear(38, 38, Gravity.CENTER_VERTICAL, 0, 0, 6, 0));
         menuItemsContainer.addView(pipItem, LayoutHelper.createLinear(48, 48));
         menuItemsContainer.addView(otherItem, LayoutHelper.createLinear(48, 48));
         containerView.addView(menuItemsContainer, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, 48, Gravity.TOP | Gravity.RIGHT));
@@ -10428,23 +10444,37 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
     }
 
     private void updateVoiceChangerItem() {
-        if (voiceChangerItem == null) return;
         Context ctx = getContext();
         int mode = org.nayagram.platform.audio.NGVoiceChangerManager.getSelectedMode(ctx);
         boolean callsEnabled = org.nayagram.platform.audio.NGVoiceChangerManager.isEnabledForCalls(ctx);
         boolean active = callsEnabled && mode != org.nayagram.platform.audio.NGVoiceChangerManager.MODE_NORMAL;
-        int titleColor = Theme.getColor(Theme.key_voipgroup_actionBarItems);
-        if (titleColor == 0) titleColor = 0xFFFFFFFF;
-        int iconColor = active ? 0xFF38BDF8 : 0xFF7DD3FC;
-        int subColor = active ? 0xFF38BDF8 : 0xFFA5B4C8;
-        voiceChangerItem.setColors(titleColor, iconColor);
-        voiceChangerItem.setSubtextColor(subColor);
-        if (!callsEnabled) {
-            voiceChangerItem.setSubtext("Off for Calls & Live");
-        } else if (mode == org.nayagram.platform.audio.NGVoiceChangerManager.MODE_NORMAL) {
-            voiceChangerItem.setSubtext("Real Voice (Off)");
-        } else {
-            voiceChangerItem.setSubtext(org.nayagram.platform.audio.NGVoiceChangerManager.getModeTitle(mode));
+        int titleColor = 0xFFFFFFFF;
+        int iconColor = active ? 0xFF38BDF8 : 0xFFFFFFFF;
+        int subColor = active ? 0xFF38BDF8 : 0xFFB8C7D9;
+        if (voiceChangerItem != null) {
+            voiceChangerItem.setColors(titleColor, iconColor);
+            if (voiceChangerItem.getTextView() != null) {
+                voiceChangerItem.getTextView().setTextColor(titleColor);
+            }
+            if (voiceChangerItem.getImageView() != null) {
+                voiceChangerItem.getImageView().setColorFilter(new PorterDuffColorFilter(iconColor, PorterDuff.Mode.SRC_IN));
+            }
+            if (!callsEnabled) {
+                voiceChangerItem.setSubtext("Off • Tap to enable");
+            } else if (mode == org.nayagram.platform.audio.NGVoiceChangerManager.MODE_NORMAL) {
+                voiceChangerItem.setSubtext("Real Voice • Tap to change");
+            } else {
+                voiceChangerItem.setSubtext(org.nayagram.platform.audio.NGVoiceChangerManager.getModeTitle(mode) + " • Active");
+            }
+            voiceChangerItem.setSubtextColor(subColor);
+        }
+        if (voiceChangerHeaderItem != null) {
+            android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+            bg.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            bg.setColor(active ? 0x4438BDF8 : 0x26FFFFFF);
+            bg.setStroke(dp(1.2f), active ? 0xFF38BDF8 : 0x77FFFFFF);
+            voiceChangerHeaderItem.setBackground(bg);
+            voiceChangerHeaderItem.setIconColor(iconColor);
         }
     }
 
