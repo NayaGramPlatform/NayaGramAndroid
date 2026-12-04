@@ -63,6 +63,31 @@ jobs:
       - name: Make Gradle Wrapper Executable
         run: chmod +x gradlew
 
+      - name: Restore Native C++ ccache (Free 10GB Actions Cache)
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/ccache
+          key: ccache-ndk27-${{ runner.os }}-${{ hashFiles('TMessagesProj/jni/CMakeLists.txt', 'TMessagesProj/jni/voip/CMakeLists.txt', 'TMessagesProj/build.gradle') }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-ndk27-${{ runner.os }}-${{ hashFiles('TMessagesProj/jni/CMakeLists.txt', 'TMessagesProj/jni/voip/CMakeLists.txt', 'TMessagesProj/build.gradle') }}-
+            ccache-ndk27-${{ runner.os }}-
+
+      - name: Install & Configure ccache
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends ccache
+          mkdir -p "${{ runner.temp }}/ccache"
+          CCACHE_DIR="${{ runner.temp }}/ccache" ccache -M 1500M
+          CCACHE_DIR="${{ runner.temp }}/ccache" ccache -z
+          echo "USE_CCACHE=1" >> "$GITHUB_ENV"
+          echo "CCACHE_DIR=${{ runner.temp }}/ccache" >> "$GITHUB_ENV"
+          echo "CCACHE_MAXSIZE=1500M" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPRESS=true" >> "$GITHUB_ENV"
+          echo "CCACHE_COMPRESSLEVEL=6" >> "$GITHUB_ENV"
+          echo "CCACHE_BASEDIR=${{ github.workspace }}" >> "$GITHUB_ENV"
+          echo "CCACHE_NOHASHDIR=true" >> "$GITHUB_ENV"
+          echo "CCACHE_SLOPPINESS=pch_defines,time_macros,include_file_mtime,include_file_ctime" >> "$GITHUB_ENV"
+
       - name: Run NG Hub regression checks
         run: python3 Tools/test_ng_hub.py
 
@@ -137,11 +162,9 @@ jobs:
           echo " Target SDK: 36 | Min SDK: 24 (Google Play Compliant)"
           echo "=================================================="
 
-      - name: Clean Gradle and native build outputs
+      - name: Prepare Clean Build Directories (Fast)
         run: |
-          chmod +x gradlew
-          ./gradlew --stop || true
-          ./gradlew clean --no-build-cache --stacktrace
+          rm -rf TMessagesProj/.cxx TMessagesProj/build TMessagesProj_App/build
 
       - name: Optimize Drawables and Launcher Mipmaps for Small App Size
         run: |
@@ -207,12 +230,13 @@ jobs:
             --max-workers="${GRADLE_WORKERS}" \
             --no-build-cache --stacktrace
 
-      - name: Assemble VoIP Native Libs (Fat Release, no cache)
+      - name: Assemble VoIP Native Libs (Fat Release, ccache accelerated)
         run: |
           ./gradlew :TMessagesProj:assembleAfatRelease \
             -Dorg.gradle.jvmargs="${GRADLE_JVM_ARGS}" \
             --max-workers="${GRADLE_WORKERS}" \
             --no-build-cache --stacktrace
+          ccache -s || true
 
       - name: Build Release AAB
         env:
@@ -393,12 +417,10 @@ jobs:
             - **Internal Build Code**: `${{ env.APP_VERSION_CODE }}`
             - **Google Play Version Code**: `${{ env.APP_VERSION_CODE }}2`
 
-            **What's New in Voice Studio Pro:**
-            - **Crystal-Clear Noise-Gated DSP**: Eliminated metallic ringing and distant noise amplification with a clean 95 Hz high-pass filter, adaptive soft-knee vocal noise gate, and zero-ringing NGSonic + minimum-phase vocal EQ pipeline.
-            - **17 Voice Models & Real Voice**: Renamed Normal to **Real Voice** (100% pure bypass) and added **Child, Mouse, Monster, Alien, Hoarseness, Echo, Record Speed & Modulation** alongside Man, Woman, Deep Bass, Helium, Chipmunk, Robot, Cave & Telephone.
-            - **Per-Voice Custom Tuning**: Fine-tune Pitch, Speed, Effect Intensity, and Noise Gate per voice character with instant Reset.
-            - **Instant English Voice Demo**: Tap any voice character to hear a live English demo preview through the real DSP engine.
-            - **Text-to-Voice Studio**: Type in English or বাংলা, preview in any voice character, and send directly in chat as a genuine Telegram Ogg/Opus voice message.
+            **What's New in This Release:**
+            - **Telegram 13.4.3 Core & MTProto Layer 236**: Merged upstream Telegram 13.4.1–13.4.3 including Pavel Durov's Newsfeed (`NewsActivity`), new Gallery Engine, Rust MTProto Engine (`tgrust`), Dictation/Live Captions, VoiceLive, Wallet Staking, and FFmpeg/BoringSSL security fixes.
+            - **Android 15+ (SDK 36) Boot FGS Compliance**: Resolved Google Play restricted foreground service warning on `BOOT_COMPLETED`.
+            - **Voice Studio Pro (17 Voice Models & Real Voice)**: Crystal-clear noise-gated DSP, per-voice custom tuning, instant English demo preview, and Text-to-Voice Studio.
           files: |
             build_output/NayaGram-Release.apk
             build_output/NayaGram-Release.aab
@@ -407,3 +429,19 @@ jobs:
           make_latest: true
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Print Direct Release Download Links
+        if: github.ref == 'refs/heads/MasterPro' || github.ref == 'refs/heads/master'
+        run: |
+          REL_URL="https://github.com/${{ github.repository }}/releases/tag/${{ env.APP_VERSION_TAG }}"
+          AAB_URL="https://github.com/${{ github.repository }}/releases/download/${{ env.APP_VERSION_TAG }}/NayaGram-Release.aab"
+          APK_URL="https://github.com/${{ github.repository }}/releases/download/${{ env.APP_VERSION_TAG }}/NayaGram-Release.apk"
+          {
+            echo ""
+            echo "### Direct Release Downloads (Unlimited Free Storage)"
+            echo "- **GitHub Release Page:** ${REL_URL}"
+            echo "- **Play Store AAB:** [NayaGram-Release.aab](${AAB_URL})"
+            echo "- **Standalone APK:** [NayaGram-Release.apk](${APK_URL})"
+            echo ""
+            echo "> Actions Artifacts are skipped on MasterPro to keep private Actions storage at 0 GB (500 MB free cap). Always download AAB & APK directly from GitHub Releases above."
+          } >> "$GITHUB_STEP_SUMMARY"
