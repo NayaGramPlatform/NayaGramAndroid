@@ -4814,6 +4814,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         disableComments.setColors(Theme.getColor(Theme.key_voipgroup_actionBarItems), Theme.getColor(Theme.key_voipgroup_actionBarItems));
         soundItem.setColors(Theme.getColor(Theme.key_voipgroup_actionBarItems), Theme.getColor(Theme.key_voipgroup_actionBarItems));
         noiseItem.setColors(Theme.getColor(Theme.key_voipgroup_actionBarItems), Theme.getColor(Theme.key_voipgroup_actionBarItems));
+        updateVoiceChangerItem();
         setSubItemColors(liveCaptionsItem, Theme.getColor(Theme.key_voipgroup_actionBarItems));
         leaveItem.setColors(Theme.getColor(Theme.key_voipgroup_leaveCallMenu), Theme.getColor(Theme.key_voipgroup_leaveCallMenu));
         inviteItem.setColors(Theme.getColor(Theme.key_voipgroup_actionBarItems), Theme.getColor(Theme.key_voipgroup_actionBarItems));
@@ -10431,10 +10432,17 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
         Context ctx = getContext();
         int mode = org.nayagram.platform.audio.NGVoiceChangerManager.getSelectedMode(ctx);
         boolean callsEnabled = org.nayagram.platform.audio.NGVoiceChangerManager.isEnabledForCalls(ctx);
+        boolean active = callsEnabled && mode != org.nayagram.platform.audio.NGVoiceChangerManager.MODE_NORMAL;
+        int titleColor = Theme.getColor(Theme.key_voipgroup_actionBarItems);
+        if (titleColor == 0) titleColor = 0xFFFFFFFF;
+        int iconColor = active ? 0xFF38BDF8 : 0xFF7DD3FC;
+        int subColor = active ? 0xFF38BDF8 : 0xFFA5B4C8;
+        voiceChangerItem.setColors(titleColor, iconColor);
+        voiceChangerItem.setSubtextColor(subColor);
         if (!callsEnabled) {
             voiceChangerItem.setSubtext("Off for Calls & Live");
         } else if (mode == org.nayagram.platform.audio.NGVoiceChangerManager.MODE_NORMAL) {
-            voiceChangerItem.setSubtext("Normal (Real Voice)");
+            voiceChangerItem.setSubtext("Real Voice (Off)");
         } else {
             voiceChangerItem.setSubtext(org.nayagram.platform.audio.NGVoiceChangerManager.getModeTitle(mode));
         }
@@ -10594,6 +10602,7 @@ public class GroupCallActivity extends BottomSheet implements NotificationCenter
             setSubItemColors(disableComments, items);
             setSubItemColors(soundItem, items);
             setSubItemColors(noiseItem, items);
+            updateVoiceChangerItem();
             setSubItemColors(liveCaptionsItem, items);
             setSubItemColors(leaveItem, Theme.getColor(Theme.key_voipgroup_leaveCallMenu));
             setSubItemColors(inviteItem, items);

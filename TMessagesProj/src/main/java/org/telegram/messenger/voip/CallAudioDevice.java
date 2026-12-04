@@ -68,7 +68,9 @@ public final class CallAudioDevice {
         } else {
             mode = MODE_JAVA;
         }
-        if (mode == MODE_OPENSLES && org.nayagram.platform.audio.NGVoiceChangerManager.isEnabledForCalls(ApplicationLoader.applicationContext)) {
+        if (mode == MODE_OPENSLES && !NAME_OPENSLES.equals(getDebugOverride())) {
+            // Keep JavaAudioDeviceModule active so NayaGram Voice Changer works instantly
+            // even when toggled mid-call in 1-on-1 Audio Calls, Video Calls, and Group Calls.
             mode = MODE_JAVA;
         }
         if (BuildVars.LOGS_ENABLED) {

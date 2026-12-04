@@ -66,7 +66,7 @@ public final class NGVoiceDemoPlayer {
     public static final int LANG_AUTO = 0;
     public static final int LANG_ENGLISH = 1;
     public static final int LANG_BANGLA = 2;
-    public static final float DEFAULT_HUMAN_SPEED = 0.86f;
+    public static final float DEFAULT_HUMAN_SPEED = 0.80f;
 
     private static final String GOOGLE_TTS_PACKAGE = "com.google.android.tts";
     private static final String ENGLISH_DEMO_TEXT =
@@ -565,7 +565,7 @@ public final class NGVoiceDemoPlayer {
                 }
                 parts.add(trimSilence(part, 45, 70));
             }
-            return joinChunksWithHumanPause(parts, 210);
+            return joinChunksWithHumanPause(parts, 260);
         } catch (Throwable ignored) {
             return null;
         } finally {
@@ -713,7 +713,7 @@ public final class NGVoiceDemoPlayer {
             }
             parts.add(trimSilence(pcm, 40, 65));
         }
-        return joinChunksWithHumanPause(parts, 210);
+        return joinChunksWithHumanPause(parts, 260);
     }
 
     @Nullable
@@ -974,11 +974,11 @@ public final class NGVoiceDemoPlayer {
         }
 
         if (applyWarmEq) {
-            SimpleBiquad hpf = SimpleBiquad.highPass(SAMPLE_RATE, 95.0, 0.707);
-            SimpleBiquad warm = SimpleBiquad.peaking(SAMPLE_RATE, 195.0, 0.9, 1.8);
-            SimpleBiquad smooth = SimpleBiquad.peaking(SAMPLE_RATE, 3900.0, 1.1, -1.3);
+            SimpleBiquad hpf = SimpleBiquad.highPass(SAMPLE_RATE, 90.0, 0.707);
+            SimpleBiquad warm = SimpleBiquad.peaking(SAMPLE_RATE, 185.0, 0.9, 1.1);
+            SimpleBiquad clarity = SimpleBiquad.peaking(SAMPLE_RATE, 2900.0, 1.0, 2.5);
             for (int i = 0; i < f.length; i++) {
-                float v = smooth.process(warm.process(hpf.process(f[i])));
+                float v = clarity.process(warm.process(hpf.process(f[i])));
                 f[i] = v;
                 float a = Math.abs(v);
                 if (a > peak) peak = a;

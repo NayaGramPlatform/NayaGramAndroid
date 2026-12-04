@@ -402,7 +402,7 @@ public final class NGTextToVoiceHelper {
                     speakingRate[0],
                     m,
                     NGVoiceChangerManager.getCustomPitch(context, m),
-                    NGVoiceChangerManager.getCustomSpeed(context, m),
+                    1.0f, // Lock preset speed to 1.0x so TTS pace stays crystal clear without double-speedup
                     NGVoiceChangerManager.getCustomFxMix(context, m),
                     NGVoiceChangerManager.isNoiseGateEnabled(context),
                     new NGVoiceDemoPlayer.PcmCallback() {
@@ -454,7 +454,7 @@ public final class NGTextToVoiceHelper {
                     speakingRate[0],
                     m,
                     NGVoiceChangerManager.getCustomPitch(context, m),
-                    NGVoiceChangerManager.getCustomSpeed(context, m),
+                    1.0f, // Lock preset speed to 1.0x so TTS pace stays crystal clear without double-speedup
                     NGVoiceChangerManager.getCustomFxMix(context, m),
                     NGVoiceChangerManager.isNoiseGateEnabled(context),
                     new NGVoiceDemoPlayer.PcmCallback() {
@@ -540,8 +540,8 @@ public final class NGTextToVoiceHelper {
 
     private static String formatSpeedLabel(float rate) {
         String tag;
-        if (rate < 0.78f) tag = "Calm & Slow";
-        else if (rate <= 0.94f) tag = "Natural Human";
+        if (rate < 0.72f) tag = "Calm & Slow";
+        else if (rate <= 0.88f) tag = "Clear & Natural";
         else if (rate <= 1.12f) tag = "Brisk";
         else tag = "Fast";
         return String.format(Locale.US, "Speaking Pace: %.2fx (%s)", rate, tag);

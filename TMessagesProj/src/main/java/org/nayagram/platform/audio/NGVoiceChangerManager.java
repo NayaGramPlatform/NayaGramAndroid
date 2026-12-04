@@ -1642,13 +1642,16 @@ public final class NGVoiceChangerManager {
             final int ver = configVersion;
             synchronized (CALL_DSP_LOCK) {
                 if (callDsp == null || callDspMode != mode || callDspSampleRate != sr || callDspConfigVersion != ver) {
+                    // Calls already pass through WebRTC hardware AEC + Noise Suppressor:
+                    // disable second noise gate and enable callMode vocal boost & smooth jitter buffer.
                     callDsp = new StudioDsp(
                             mode,
                             sr,
                             getCustomPitch(ctx, mode),
                             1.0f,
                             getCustomFxMix(ctx, mode),
-                            isNoiseGateEnabled(ctx)
+                            false,
+                            true
                     );
                     callDspMode = mode;
                     callDspSampleRate = sr;
@@ -1833,6 +1836,7 @@ public final class NGVoiceChangerManager {
         final float speed;
         final float fxMix;
         final boolean noiseGateEnabled;
+        final boolean callMode;
 
         // Stage 1: Clean speech frontend (BEFORE NGSonic!)
         private final Biquad preHpf;        // 95 Hz 2nd-order Butterworth rumble/hum cut
@@ -1884,11 +1888,16 @@ public final class NGVoiceChangerManager {
         private boolean legacyStarted = false;
 
         StudioDsp(int mode, int sampleRate, float pitchSemitones, float speedParam, float fxMixParam, boolean noiseGateEnabled) {
+            this(mode, sampleRate, pitchSemitones, speedParam, fxMixParam, noiseGateEnabled, false);
+        }
+
+        StudioDsp(int mode, int sampleRate, float pitchSemitones, float speedParam, float fxMixParam, boolean noiseGateEnabled, boolean callMode) {
             this.mode = mode;
             this.sampleRate = sampleRate;
             this.speed = clamp(speedParam, 0.70f, 1.45f);
             this.fxMix = clamp(fxMixParam, 0f, 1f);
             this.noiseGateEnabled = noiseGateEnabled;
+            this.callMode = callMode;
 
             // Stage 1: Clean 95 Hz Butterworth HPF + adaptive vocal noise gate (zero stacked EQ)
             this.preHpf = Biquad.highPass(sampleRate, 95.0, 0.707);
@@ -2030,10 +2039,11 @@ public final class NGVoiceChangerManager {
                 return new short[0];
             }
 
-            // 1. Clean 95 Hz rumble HPF + Adaptive Soft-Knee Vocal Noise Gate + Presence clarity
+            // 1. Clean 95 Hz rumble HPF + Adaptive Soft-Knee Vocal Noise Gate + Call Pre-Gain
             short[] clean = new short[count];
+            final float preGain = callMode ? 1.45f : 1.0f;
             for (int i = 0; i < count; i++) {
-                float x = input[i] / 32768f;
+                float x = (input[i] / 32768f) * preGain;
                 x = preHpf.process(x);
                 if (noiseGateEnabled) {
                     x = gate.process(x);
@@ -2088,16 +2098,23 @@ public final class NGVoiceChangerManager {
                 System.arraycopy(produced, 0, legacyQueue, legacyQueued, produced.length);
                 legacyQueued += produced.length;
             }
-            if (!legacyStarted && legacyQueued >= count * 2) {
+            // NGSonic pitch-shifts in ~25-40ms bursts: prebuffer ~65ms (zero underruns on 10ms WebRTC frames!)
+            final int minPrebuffer = Math.max(count * 5, sampleRate / 15);
+            final int maxQueued = minPrebuffer + Math.max(count * 8, sampleRate / 10);
+            if (!legacyStarted && legacyQueued >= minPrebuffer) {
                 legacyStarted = true;
             }
-            if (legacyQueued > count * 8) {
-                int drop = legacyQueued - count * 2;
+            if (legacyQueued > maxQueued) {
+                int drop = legacyQueued - minPrebuffer;
                 System.arraycopy(legacyQueue, drop, legacyQueue, 0, legacyQueued - drop);
                 legacyQueued -= drop;
             }
             short[] out = new short[count];
             if (!legacyStarted) {
+                // During brief 65ms initial warmup, softly ramp clean input so WebRTC never sees dead silence
+                for (int i = 0; i < count; i++) {
+                    out[i] = (short) (input[i] >> 1);
+                }
                 return out;
             }
             int take = Math.min(count, legacyQueued);
@@ -2105,6 +2122,15 @@ public final class NGVoiceChangerManager {
                 System.arraycopy(legacyQueue, 0, out, 0, take);
                 System.arraycopy(legacyQueue, take, legacyQueue, 0, legacyQueued - take);
                 legacyQueued -= take;
+            }
+            if (take < count && take > 0) {
+                // Smoothly decay tail instead of hard zero cliff if a rare underrun happens
+                short last = out[take - 1];
+                int rem = count - take;
+                for (int i = 0; i < rem; i++) {
+                    float fade = 1f - ((float) (i + 1) / (float) (rem + 1));
+                    out[take + i] = (short) (last * fade);
+                }
             }
             return out;
         }
@@ -2135,8 +2161,8 @@ public final class NGVoiceChangerManager {
                 } else {
                     postEnv = postRelease * postEnv + (1f - postRelease) * absX;
                 }
-                // Smooth 0..1 speech activity weight (strictly 0 below -44 dBFS)
-                float speechWeight = clamp((postEnv - 0.006f) / 0.025f, 0f, 1f);
+                // Smooth 0..1 speech activity weight (sensitive in callMode for quiet VOICE_COMMUNICATION mics)
+                float speechWeight = callMode ? clamp((postEnv - 0.0015f) / 0.008f, 0f, 1f) : clamp((postEnv - 0.006f) / 0.025f, 0f, 1f);
 
                 // Vocal-tract minimum-phase EQ
                 if (eqLow != null) x = eqLow.process(x);

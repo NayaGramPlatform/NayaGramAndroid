@@ -773,6 +773,16 @@ public class TranscribeButton {
                             }
                         }
 
+                        // Do not poison the message with a permanent empty ("Empty Note") transcription on server error.
+                        if (err != null) {
+                            AndroidUtilities.runOnUIThread(() -> {
+                                if (transcribeOperationsByDialogPosition != null) {
+                                    transcribeOperationsByDialogPosition.remove(cloudKey);
+                                }
+                                NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.voiceTranscriptionUpdate, messageObject);
+                            });
+                            return;
+                        }
                         text = "";
                         isFinal = true;
                     }
@@ -1004,6 +1014,11 @@ public class TranscribeButton {
 
             @Override
             public void onUnknownLanguage() {
+                if (!isSecret(messageObject) && (UserConfig.getInstance(account).isPremium() || canTranscribeTrial(messageObject))) {
+                    localFailed(messageObject);
+                    transcribeViaCloudFallback(messageObject, delegate);
+                    return;
+                }
                 localUnknownLanguage(messageObject);
             }
 
@@ -1033,6 +1048,13 @@ public class TranscribeButton {
                     owner.voiceTranscriptionOpen = true;
                     openVideoTranscription(messageObject);
                     NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.voiceTranscriptionUpdate, messageObject, null, null, (Boolean) true, (Boolean) false);
+                    return;
+                }
+                if (TextUtils.isEmpty(text) && !isSecret(messageObject) && (UserConfig.getInstance(account).isPremium() || canTranscribeTrial(messageObject))) {
+                    AndroidUtilities.runOnUIThread(() -> {
+                        localFailed(messageObject);
+                        transcribeViaCloudFallback(messageObject, delegate);
+                    });
                     return;
                 }
                 AndroidUtilities.runOnUIThread(() -> {
@@ -1144,6 +1166,70 @@ public class TranscribeButton {
      * (on-device transcription was chosen: the voice doesn't go to the server instead) and reads "No words recognized".
      * Not stored: opened again later (a newer tinylid, another language pack), it's tried again.
      */
+    /**
+     * Automatic cloud fallback when on-device tinyasr (en/ru/uk only) encounters Bangla or another
+     * unsupported language, preventing false "Voice message is empty" ("নোট খালি") results.
+     */
+    private static void transcribeViaCloudFallback(MessageObject messageObject, ChatMessageCell.ChatMessageCellDelegate delegate) {
+        if (messageObject == null || messageObject.messageOwner == null || !messageObject.isSent()) return;
+        final int account = messageObject.currentAccount;
+        final long start = SystemClock.elapsedRealtime(), minDuration = 350;
+        final TLRPC.InputPeer peer = MessagesController.getInstance(account).getInputPeer(messageObject.messageOwner.peer_id);
+        final long dialogId = DialogObject.getPeerDialogId(peer);
+        final int messageId = messageObject.messageOwner.id;
+        final TLRPC.TL_messages_transcribeAudio req = new TLRPC.TL_messages_transcribeAudio();
+        req.peer = peer;
+        req.msg_id = messageId;
+        if (transcribeOperationsByDialogPosition == null) {
+            transcribeOperationsByDialogPosition = new HashMap<>();
+        }
+        final Integer cloudKey = reqInfoHash(messageObject);
+        transcribeOperationsByDialogPosition.put(cloudKey, messageObject);
+        cloudAbandoned.remove(cloudKey);
+        int flags = UserConfig.getInstance(account).isPremium() ? 0 : ConnectionsManager.RequestFlagDoNotWaitFloodWait;
+        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.voiceTranscriptionUpdate, messageObject, null, null, (Boolean) true, (Boolean) false);
+        ConnectionsManager.getInstance(account).sendRequest(req, (res, err) -> {
+            if (cloudAbandoned.remove(cloudKey)) return;
+            if (res instanceof TLRPC.TL_messages_transcribedAudio) {
+                TLRPC.TL_messages_transcribedAudio r = (TLRPC.TL_messages_transcribedAudio) res;
+                boolean isFinal = !r.pending;
+                String text = TextUtils.isEmpty(r.text) ? (!isFinal ? null : "") : r.text;
+                long id = r.transcription_id;
+                if ((r.flags & 2) != 0) {
+                    MessagesController.getInstance(account).updateTranscribeAudioTrialCurrentNumber(r.trial_remains_num);
+                    MessagesController.getInstance(account).updateTranscribeAudioTrialCooldownUntil(r.trial_remains_until_date);
+                    AndroidUtilities.runOnUIThread(() -> {
+                        if (delegate != null) delegate.needShowPremiumBulletin(r.trial_remains_num > 0 ? 1 : 2);
+                    });
+                }
+                if (transcribeOperationsById == null) transcribeOperationsById = new HashMap<>();
+                transcribeOperationsById.put(id, messageObject);
+                messageObject.messageOwner.voiceTranscriptionId = id;
+                TranscribeButton.openVideoTranscription(messageObject);
+                messageObject.messageOwner.voiceTranscriptionOpen = true;
+                messageObject.messageOwner.voiceTranscriptionFinal = isFinal;
+                messageObject.messageOwner.voiceTranscriptionLocal = false;
+                messageObject.messageOwner.voiceTranscriptionWords = null;
+                MessagesStorage.getInstance(account).updateMessageVoiceTranscription(dialogId, messageId, text, messageObject.messageOwner);
+                if (isFinal) {
+                    long duration = SystemClock.elapsedRealtime() - start;
+                    AndroidUtilities.runOnUIThread(() -> finishTranscription(messageObject, id, text), Math.max(0, minDuration - duration));
+                }
+            } else {
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (transcribeOperationsByDialogPosition != null) transcribeOperationsByDialogPosition.remove(cloudKey);
+                    if (err != null && err.text != null && err.text.startsWith("FLOOD_WAIT_")) {
+                        MessagesController.getInstance(account).updateTranscribeAudioTrialCurrentNumber(0);
+                        MessagesController.getInstance(account).updateTranscribeAudioTrialCooldownUntil(ConnectionsManager.getInstance(account).getCurrentTime() + Utilities.parseInt(err.text));
+                        if (delegate != null) delegate.needShowPremiumBulletin(3);
+                        NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.updateTranscriptionLock);
+                    }
+                    NotificationCenter.getInstance(account).postNotificationName(NotificationCenter.voiceTranscriptionUpdate, messageObject);
+                });
+            }
+        }, flags);
+    }
+
     private static void localUnknownLanguage(MessageObject messageObject) {
         final Integer key = reqInfoHash(messageObject);
         final int account = messageObject.currentAccount;
