@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.6.0)
 
 # the voip targets get C++20 from their CXX_STANDARD (end of file); these flags reach every later target too
-set(CMAKE_CXX_FLAGS "-std=c++17 -DANDROID -g")
+set(CMAKE_CXX_FLAGS "-std=c++17 -DANDROID -g -ffunction-sections -fdata-sections -fvisibility=hidden -fvisibility-inlines-hidden")
 
 include(${CMAKE_CURRENT_LIST_DIR}/webrtc_sources.cmake)
 
@@ -159,7 +159,7 @@ add_library(tgcalls STATIC
         ${WEBRTC_SOURCES}
 )
 target_compile_options(tgcalls PUBLIC
-        -Wall -finline-functions -ffast-math)
+        -Wall -Os -finline-functions -ffast-math)
 set_target_properties(tgcalls PROPERTIES
         ANDROID_ARM_MODE arm)
 target_compile_definitions(tgcalls PUBLIC
@@ -260,7 +260,7 @@ add_library(voipandroid STATIC
         ${WEBRTC_ANDROID_SDK_SOURCES}
 )
 target_compile_options(voipandroid PUBLIC
-        -Wall -finline-functions -ffast-math -fexceptions)
+        -Wall -Os -finline-functions -ffast-math -fexceptions)
 set_target_properties(voipandroid PROPERTIES
         ANDROID_ARM_MODE arm)
 target_compile_definitions(voipandroid PUBLIC

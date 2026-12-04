@@ -36,7 +36,7 @@ configurations.all {
 }
 
 dependencies {
-    implementation 'com.google.ai.edge.litert:litert:1.4.2'
+    // Unused LiteRT dependency removed (native voice transcription uses tinyasr + cloud TranscribeButton).
     testImplementation 'junit:junit:4.13.2'
     implementation 'androidx.core:core:1.16.0'
     // Used directly (MutableIntList etc.). Since AGP 9 the compile classpath is no longer aligned
@@ -53,9 +53,7 @@ dependencies {
     implementation 'dev.samstevens.totp:totp:1.7.1'
     implementation 'androidx.webkit:webkit:1.14.0'
     implementation 'androidx.work:work-runtime:2.9.1'
-    // AdMob monetization is guarded by NayaGramAdsConfig.ENABLE_ADS (off by default).
-    implementation 'com.google.android.gms:play-services-ads:24.9.0'
-    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
+    // AdMob/UMP SDKs omitted while NayaGramAdsConfig.ENABLE_ADS is false (saves ~5,700 DEX classes).
     implementation 'com.google.android.gms:play-services-cast-framework:21.4.0'
     implementation "androidx.mediarouter:mediarouter:1.7.0"
     implementation 'com.google.zxing:core:3.5.4'

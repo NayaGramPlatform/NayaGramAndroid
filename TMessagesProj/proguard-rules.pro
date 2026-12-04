@@ -104,7 +104,4 @@
 -keep class org.telegram.messenger.AutoReplyManager$* { *; }
 -keep class org.nayagram.platform.history.NGMessageEditHistory$* { *; }
 -dontwarn org.nayagram.**
--keepclasseswithmembers,includedescriptorclasses class org.tensorflow.** {
-    native <methods>;
-}
--dontwarn org.tensorflow.**
+# Unused org.tensorflow.** keep rules removed along with litert.
