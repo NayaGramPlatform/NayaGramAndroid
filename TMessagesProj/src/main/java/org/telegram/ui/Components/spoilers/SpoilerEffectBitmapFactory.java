@@ -99,7 +99,7 @@ public class SpoilerEffectBitmapFactory {
                     bitmapBuffers[nextBitmapBuffer] = new Buffer(size);
                 }
                 if (backgroundBitmap == null) {
-                    backgroundBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8);
+                    backgroundBitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
                     backgroundCanvas = new Canvas(backgroundBitmap);
                 } else {
                     backgroundBitmap.eraseColor(Color.TRANSPARENT);
@@ -119,7 +119,7 @@ public class SpoilerEffectBitmapFactory {
         private final Bitmap bitmap;
         private final BitmapShader shader;
         public Buffer(int size) {
-            bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ALPHA_8);
+            bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888);
             shader = new BitmapShader(bitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT);
         }
     }
@@ -150,6 +150,38 @@ public class SpoilerEffectBitmapFactory {
         public void draw(Canvas canvas, Paint paint) {
             if (length > 0) {
                 canvas.drawPoints(buffer, 0, length, paint);
+            }
+        }
+
+        public void drawColorful(Canvas canvas, Paint basePaint, int[] palette, float alphaMultiplier) {
+            if (length <= 0 || palette == null || palette.length == 0) {
+                return;
+            }
+            final int totalCoords = length - (length % 2);
+            if (totalCoords <= 0) {
+                return;
+            }
+            final int numColors = palette.length;
+            final int totalPoints = totalCoords / 2;
+            if (totalPoints < numColors) {
+                int c = palette[0];
+                basePaint.setColor(c);
+                basePaint.setAlpha(Math.min(255, Math.max(0, (int) (255 * alphaMultiplier))));
+                canvas.drawPoints(buffer, 0, totalCoords, basePaint);
+                return;
+            }
+            int pointsPerBucket = Math.max(1, totalPoints / numColors);
+            int offset = 0;
+            for (int i = 0; i < numColors && offset < totalCoords; i++) {
+                int coordsCount = (i == numColors - 1)
+                        ? (totalCoords - offset)
+                        : Math.min(totalCoords - offset, pointsPerBucket * 2);
+                if (coordsCount > 0) {
+                    basePaint.setColor(palette[i]);
+                    basePaint.setAlpha(Math.min(255, Math.max(0, (int) (255 * alphaMultiplier))));
+                    canvas.drawPoints(buffer, offset, coordsCount, basePaint);
+                    offset += coordsCount;
+                }
             }
         }
 
