@@ -22,14 +22,19 @@ jobs:
     steps:
       - name: Free Disk Space & Tune Runner Memory
         run: |
-          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/share/swift || true
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/share/miniconda /opt/az /usr/local/julia* || true
+          if [ -d /usr/local/lib/android/sdk/ndk ]; then
+            for d in /usr/local/lib/android/sdk/ndk/*; do
+              [ "$(basename "$d")" = "27.2.12479018" ] || sudo rm -rf "$d" || true
+            done
+          fi
           TOTAL_RAM_MB=$(free -m | awk '/^Mem:/ {print $2}')
           CPU_CORES=$(nproc)
           echo "Runner specs: ${CPU_CORES} vCPU, ${TOTAL_RAM_MB} MB RAM"
           if [ "$TOTAL_RAM_MB" -lt 12000 ]; then
-            echo "Private 7GB runner detected: enabling 8GB swap and safe 4GB Gradle heap"
+            echo "Private 7GB runner detected: enabling 6GB swap and safe 4GB Gradle heap"
             sudo swapoff -a || true
-            sudo fallocate -l 8G /swapfile
+            sudo fallocate -l 6G /swapfile
             sudo chmod 600 /swapfile
             sudo mkswap /swapfile
             sudo swapon /swapfile
@@ -325,20 +330,23 @@ jobs:
             echo "Downloading bundletool 1.17.2 with retry..."
             curl -fSL --connect-timeout 20 --retry 5 --retry-delay 3               -o bundletool-all-1.17.2.jar               https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar ||             wget -q -t 5 -w 3 -O bundletool-all-1.17.2.jar               https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar || true
           fi
-          # Build compact signed direct-download APK (compressed jniLibs -> ~55-58 MB; Play AAB stays 16 KB uncompressed)
-          ./gradlew :TMessagesProj_App:assembleAfatRelease -PcompressApkJniLibs=true \
-            --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768m" \
+          # Free AAB-only intermediates before packaging compact APK (reuses bundleAfat_SDK23 native & R8 outputs)
+          rm -rf TMessagesProj_App/build/outputs/bundle TMessagesProj_App/build/intermediates/intermediary_bundle TMessagesProj_App/build/intermediates/merged_native_debug_metadata || true
+          df -h
+          # Build compact signed direct-download APK (same bundleAfat_SDK23 flavor, compressed jniLibs -> ~55-58 MB; Play AAB stays 16 KB uncompressed)
+          ./gradlew :TMessagesProj_App:assembleBundleAfat_SDK23Release -PcompressApkJniLibs=true \
+            --no-daemon --max-workers="${GRADLE_WORKERS}" -Dorg.gradle.jvmargs="${GRADLE_JVM_ARGS}" \
             -PRELEASE_KEYSTORE_PATH="$PWD/TMessagesProj/config/nayagrampro.jks" \
             -PRELEASE_STORE_PASSWORD="$STORE_PASS" \
             -PRELEASE_KEY_PASSWORD="$KEY_PASS" \
             -PRELEASE_KEY_ALIAS="$KEY_ALIAS"
-          AFAT_APK=$(find TMessagesProj_App/build/outputs/apk/afat/release -name "*.apk" | head -n 1)
-          if [ -n "$AFAT_APK" ] && [ -f "$AFAT_APK" ]; then
-            cp "$AFAT_APK" build_output/NayaGram-Release.apk
+          COMPACT_APK=$(find TMessagesProj_App/build/outputs/apk/bundleAfat_SDK23/release -name "*.apk" | head -n 1)
+          if [ -n "$COMPACT_APK" ] && [ -f "$COMPACT_APK" ]; then
+            cp "$COMPACT_APK" build_output/NayaGram-Release.apk
             echo "Secured compact direct-download APK: $(ls -lh build_output/NayaGram-Release.apk)"
           else
             java -jar bundletool-all-1.17.2.jar build-apks \
-              --bundle="$AAB_FILE" \
+              --bundle=build_output/NayaGram-Release.aab \
               --output=build_output/app.apks \
               --mode=universal \
               --ks=TMessagesProj/config/nayagrampro.jks \
@@ -348,6 +356,7 @@ jobs:
             unzip -p build_output/app.apks universal.apk > build_output/NayaGram-Release.apk
           fi
           ls -lh build_output/
+          df -h
 
           cat > /tmp/nayagram-phone.json << 'EOF'
           {
@@ -358,7 +367,7 @@ jobs:
           }
           EOF
           java -jar bundletool-all-1.17.2.jar build-apks \
-            --bundle="$AAB_FILE" \
+            --bundle=build_output/NayaGram-Release.aab \
             --output=build_output/phone.apks \
             --mode=default \
             --ks=TMessagesProj/config/nayagrampro.jks \
