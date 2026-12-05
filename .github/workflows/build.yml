@@ -326,7 +326,7 @@ jobs:
             curl -fSL --connect-timeout 20 --retry 5 --retry-delay 3               -o bundletool-all-1.17.2.jar               https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar ||             wget -q -t 5 -w 3 -O bundletool-all-1.17.2.jar               https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar || true
           fi
           # Build compact signed direct-download APK (compressed jniLibs -> ~55-58 MB; Play AAB stays 16 KB uncompressed)
-          ./gradlew :TMessagesProj_App:assembleAfatRelease \
+          ./gradlew :TMessagesProj_App:assembleAfatRelease -PcompressApkJniLibs=true \
             --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768m" \
             -PRELEASE_KEYSTORE_PATH="$PWD/TMessagesProj/config/nayagrampro.jks" \
             -PRELEASE_STORE_PASSWORD="$STORE_PASS" \

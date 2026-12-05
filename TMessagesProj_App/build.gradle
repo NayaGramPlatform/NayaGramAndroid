@@ -80,9 +80,11 @@ android {
         }
     }
 
+    def compressApkJniLibs = project.hasProperty("compressApkJniLibs") && project.property("compressApkJniLibs").toString().toBoolean()
     packaging {
         jniLibs {
-            useLegacyPackaging = false
+            // Play Store AAB stays uncompressed (false) for 16 KB ELF alignment; direct-download APK passes -PcompressApkJniLibs=true (~55-58 MB).
+            useLegacyPackaging = compressApkJniLibs
         }
         dex {
             useLegacyPackaging = true

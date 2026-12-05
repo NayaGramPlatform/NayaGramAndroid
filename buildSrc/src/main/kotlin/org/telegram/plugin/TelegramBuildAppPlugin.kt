@@ -49,12 +49,7 @@ class TelegramBuildAppPlugin : Plugin<Project> {
             val baseVersionCode = project.extensions.getByType(ApplicationExtension::class.java)
                 .defaultConfig.versionCode
                 ?: error("defaultConfig.versionCode is not set in ${project.path}")
-            val appVariant = variant as ApplicationVariant
-            if (flavor == "afat") {
-                // Direct-download APK uses compressed jniLibs (~55-58 MB); Play Store AAB stays uncompressed for 16 KB ELF alignment.
-                appVariant.packaging.jniLibs.useLegacyPackaging.set(true)
-            }
-            appVariant.outputs.forEach { output ->
+            (variant as ApplicationVariant).outputs.forEach { output ->
                 output.versionCode.set(baseVersionCode * 10 + abiVersionCode)
                 if (telegramApp.apkName.isPresent) {
                     output.outputFileName.set(telegramApp.apkName)
