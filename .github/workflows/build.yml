@@ -330,6 +330,54 @@ jobs:
             echo "Downloading bundletool 1.17.2 with retry..."
             curl -fSL --connect-timeout 20 --retry 5 --retry-delay 3               -o bundletool-all-1.17.2.jar               https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar ||             wget -q -t 5 -w 3 -O bundletool-all-1.17.2.jar               https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar || true
           fi
+
+          # Optimize AAB size (~9-10 MB smaller, target ~104 MB / ~99 MiB) by trimming duplicate .text/.rodata
+          # from secondary .so.sym debug symbol tables (keeps full Build-ID + .symtab/.strtab) and DEFLATE-9 repacking.
+          LLVM_OBJCOPY=$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/ndk" -name llvm-objcopy 2>/dev/null | head -n 1 || true)
+          if [ -n "$LLVM_OBJCOPY" ] && [ -x "$LLVM_OBJCOPY" ]; then
+            echo "Optimizing AAB debug symbol tables and DEFLATE-9 compression using $LLVM_OBJCOPY..."
+            LLVM_OBJCOPY="$LLVM_OBJCOPY" python3 - << 'PY'
+          import os, subprocess, tempfile, zipfile
+
+          src = "build_output/NayaGram-Release.aab"
+          dst = "build_output/NayaGram-Release.opt.aab"
+          objcopy = os.environ["LLVM_OBJCOPY"]
+          sig_exts = (".SF", ".RSA", ".DSA", ".EC")
+          trim_syms = ("libtwidget.so.sym", "liblanguage_id_l2c_jni.so.sym")
+
+          with zipfile.ZipFile(src, "r") as zin, zipfile.ZipFile(dst, "w") as zout, tempfile.TemporaryDirectory() as td:
+              for info in zin.infolist():
+                  name = info.filename
+                  if name == "META-INF/MANIFEST.MF" or (name.startswith("META-INF/") and "/" not in name[9:] and name.upper().endswith(sig_exts)):
+                      continue
+                  data = zin.read(name)
+                  if name.startswith("BUNDLE-METADATA/com.android.tools.build.debugsymbols/") and name.endswith(trim_syms):
+                      in_f = os.path.join(td, "in.sym")
+                      out_f = os.path.join(td, "out.sym")
+                      with open(in_f, "wb") as f:
+                          f.write(data)
+                      r = subprocess.run([objcopy, "--only-keep-debug", in_f, out_f], capture_output=True, text=True)
+                      if r.returncode == 0 and os.path.exists(out_f):
+                          new_data = open(out_f, "rb").read()
+                          print(f"  Trimmed {name}: {len(data)/1e6:.2f} MB -> {len(new_data)/1e6:.2f} MB raw")
+                          data = new_data
+                      else:
+                          print(f"  Skipped objcopy on {name}: {r.stderr.strip()}")
+                  zi = zipfile.ZipInfo(name, date_time=info.date_time)
+                  zi.external_attr = info.external_attr
+                  if info.compress_type == zipfile.ZIP_STORED:
+                      zout.writestr(zi, data, compress_type=zipfile.ZIP_STORED)
+                  else:
+                      zout.writestr(zi, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+          PY
+            if [ -f build_output/NayaGram-Release.opt.aab ]; then
+              jarsigner -digestalg SHA-256                 -keystore TMessagesProj/config/nayagrampro.jks                 -storepass "$STORE_PASS"                 -keypass "$KEY_PASS"                 build_output/NayaGram-Release.opt.aab "$KEY_ALIAS"
+              jarsigner -verify build_output/NayaGram-Release.opt.aab
+              java -jar bundletool-all-1.17.2.jar validate --bundle=build_output/NayaGram-Release.opt.aab
+              mv build_output/NayaGram-Release.opt.aab build_output/NayaGram-Release.aab
+              echo "Optimized & verified release AAB: $(ls -lh build_output/NayaGram-Release.aab)"
+            fi
+          fi
           # Free AAB-only intermediates before packaging compact APK (reuses bundleAfat_SDK23 native & R8 outputs)
           rm -rf TMessagesProj_App/build/outputs/bundle TMessagesProj_App/build/intermediates/intermediary_bundle TMessagesProj_App/build/intermediates/merged_native_debug_metadata || true
           df -h
