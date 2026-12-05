@@ -325,15 +325,28 @@ jobs:
             echo "Downloading bundletool 1.17.2 with retry..."
             curl -fSL --connect-timeout 20 --retry 5 --retry-delay 3               -o bundletool-all-1.17.2.jar               https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar ||             wget -q -t 5 -w 3 -O bundletool-all-1.17.2.jar               https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar || true
           fi
-          java -jar bundletool-all-1.17.2.jar build-apks \
-            --bundle="$AAB_FILE" \
-            --output=build_output/app.apks \
-            --mode=universal \
-            --ks=TMessagesProj/config/nayagrampro.jks \
-            --ks-pass=pass:"$STORE_PASS" \
-            --ks-key-alias="$KEY_ALIAS" \
-            --key-pass=pass:"$KEY_PASS"
-          unzip -p build_output/app.apks universal.apk > build_output/NayaGram-Release.apk
+          # Build compact signed direct-download APK (compressed jniLibs -> ~55-58 MB; Play AAB stays 16 KB uncompressed)
+          ./gradlew :TMessagesProj_App:assembleAfatRelease \
+            --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx4608M -XX:MaxMetaspaceSize=768m" \
+            -PRELEASE_KEYSTORE_PATH="$PWD/TMessagesProj/config/nayagrampro.jks" \
+            -PRELEASE_STORE_PASSWORD="$STORE_PASS" \
+            -PRELEASE_KEY_PASSWORD="$KEY_PASS" \
+            -PRELEASE_KEY_ALIAS="$KEY_ALIAS"
+          AFAT_APK=$(find TMessagesProj_App/build/outputs/apk/afat/release -name "*.apk" | head -n 1)
+          if [ -n "$AFAT_APK" ] && [ -f "$AFAT_APK" ]; then
+            cp "$AFAT_APK" build_output/NayaGram-Release.apk
+            echo "Secured compact direct-download APK: $(ls -lh build_output/NayaGram-Release.apk)"
+          else
+            java -jar bundletool-all-1.17.2.jar build-apks \
+              --bundle="$AAB_FILE" \
+              --output=build_output/app.apks \
+              --mode=universal \
+              --ks=TMessagesProj/config/nayagrampro.jks \
+              --ks-pass=pass:"$STORE_PASS" \
+              --ks-key-alias="$KEY_ALIAS" \
+              --key-pass=pass:"$KEY_PASS"
+            unzip -p build_output/app.apks universal.apk > build_output/NayaGram-Release.apk
+          fi
           ls -lh build_output/
 
           cat > /tmp/nayagram-phone.json << 'EOF'
