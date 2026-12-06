@@ -15,6 +15,7 @@ import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.SweepGradient;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
@@ -74,6 +75,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final RectF specularOval = new RectF();
     private final RectF bottomCausticOval = new RectF();
     private float cachedSpecularRadius = -1f;
+    private Shader rimShader;
+    private final Matrix rimMatrix = new Matrix();
 
     private View frontOverlayView;
     private float carouselAngle = 0.35f;
@@ -121,12 +124,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             return;
         }
         cachedSpecularRadius = r;
-        rimStrokePaint.setShader(new LinearGradient(
-                -r * 0.85f, -r * 0.85f, r * 0.85f, r * 0.85f,
-                new int[]{0xD8FFFFFF, 0x30FFFFFF, 0x14FFFFFF, 0x88FFFFFF},
-                new float[]{0f, 0.38f, 0.72f, 1f},
-                Shader.TileMode.CLAMP
-        ));
+        rimShader = new SweepGradient(
+                0f, 0f,
+                new int[]{0xECFFFFFF, 0x78A5F3FC, 0x44C4B5FD, 0x6CFBCFE8, 0xECFFFFFF},
+                new float[]{0f, 0.28f, 0.54f, 0.80f, 1f}
+        );
+        rimStrokePaint.setShader(rimShader);
         specularPaint.setShader(new RadialGradient(
                 0f, 0f, r * 0.45f,
                 new int[]{0xB8FFFFFF, 0x45FFFFFF, 0x00FFFFFF},
@@ -401,8 +404,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             canvas.drawOval(bottomCausticOval, secondaryGlowPaint);
             canvas.restore();
 
-            // 5. Crisp 3D glass rim stroke
-            rimStrokePaint.setAlpha((int) (0xFF * alpha * 0.92f));
+            // 5. Animated iridescent 3D crystal-bubble glass rim stroke
+            if (rimShader != null) {
+                rimMatrix.setRotate(animTime * 28f + (color & 0xFF) * 1.4f);
+                rimShader.setLocalMatrix(rimMatrix);
+            }
+            rimStrokePaint.setAlpha((int) (0xFF * alpha * 0.94f));
             canvas.drawCircle(0f, 0f, orbRadius - dpf2(0.65f), rimStrokePaint);
 
             canvas.restore();
@@ -613,7 +620,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float closedAlpha = Utilities.clamp01((expandY - (AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight())) / dp(50));
 
         final float avatarRadius = aw * 0.5f;
-        final float radiusX = Math.max(dp(84), Math.min(getWidth() * 0.41f, avatarRadius + dp(94))) * expandScale;
+        final float radiusX = Math.max(dp(78), Math.min(getWidth() * 0.36f, avatarRadius + dp(82))) * expandScale;
         final float radiusY = dp(104) * expandScale;
         lastRadiusX = radiusX;
 
@@ -686,7 +693,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
             float gx = acx + px * radiusX * persp + bobX;
             float gy = acy + dp(10) + py * radiusY * persp + bobY;
-            float scale = lerp(0.5f, 1.0f, enter) * lerp(0.68f, 1.42f, (persp - 0.77f) / (1.42f - 0.77f));
+            final float perspT = Utilities.clamp01((persp - 0.77f) / (1.42f - 0.77f));
+            float scale = lerp(0.5f, 1.0f, enter) * lerp(0.68f, 1.42f, perspT);
 
             if (collapse < 1f) {
                 gx = AndroidUtilities.lerp(realCX, gx, giftCollapseXInterpolator.getInterpolation(collapse));
