@@ -18,6 +18,7 @@ import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
+import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.MotionEvent;
 import android.view.View;
@@ -37,8 +38,6 @@ import org.telegram.ui.Components.blur3.drawable.BlurredBackgroundDrawable;
 public class ProfileMusicView extends View {
 
     private final Theme.ResourcesProvider resourcesProvider;
-    private final PorterDuffColorFilter filterColorWhite = new PorterDuffColorFilter(Color.WHITE, PorterDuff.Mode.SRC_IN);
-    private final PorterDuffColorFilter filterColorBlack = new PorterDuffColorFilter(Color.BLACK, PorterDuff.Mode.SRC_IN);
 
     private Text author, title;
     private ProfileMusicView trailingView;
@@ -55,7 +54,7 @@ public class ProfileMusicView extends View {
     private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint iconBadgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint equalizerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint scrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint auroraFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint gradientOverlayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -63,6 +62,12 @@ public class ProfileMusicView extends View {
     private final Drawable icon;
 
     private final RectF rect = new RectF();
+    private final RectF eqBarRect = new RectF();
+    private final Matrix auroraMatrix = new Matrix();
+    private final Matrix rimMatrix = new Matrix();
+    private LinearGradient auroraShader;
+    private LinearGradient rimShader;
+    private float cachedShaderWidth = -1f;
 
     public void getButtonBoundsOnScreen(RectF bounds) {
         int[] location = new int[2];
@@ -81,6 +86,7 @@ public class ProfileMusicView extends View {
         this.resourcesProvider = resourcesProvider;
 
         icon = context.getResources().getDrawable(R.drawable.files_music).mutate();
+        icon.setColorFilter(new PorterDuffColorFilter(0xFF00D4FF, PorterDuff.Mode.SRC_IN));
 
         arrowPaint.setStyle(Paint.Style.STROKE);
         arrowPaint.setStrokeCap(Paint.Cap.ROUND);
@@ -90,6 +96,8 @@ public class ProfileMusicView extends View {
         arrowPath.lineTo(0, dpf2(3.4f));
 
         equalizerPaint.setStyle(Paint.Style.FILL);
+        iconBadgePaint.setStyle(Paint.Style.FILL);
+        iconBadgePaint.setColor(0x38FFFFFF);
 
         setColor(null);
         setText("Author", " - Title");
@@ -110,9 +118,8 @@ public class ProfileMusicView extends View {
     }
 
     protected int textColor = Color.WHITE;
-    private int subtitleColor = Color.WHITE;
+    private int subtitleColor = 0xF5FFFFFF;
     protected boolean hasProfileColor;
-    private boolean useBlackText;
     private float parentExpanded;
     private int buttonColor;
     private boolean hasColorById;
@@ -138,19 +145,14 @@ public class ProfileMusicView extends View {
         checkTextColor();
     }
 
-    private boolean isButtonColorLight() {
-        return AndroidUtilities.computePerceivedBrightness(buttonColor) > 0.72f;
-    }
-
     private void checkTextColor() {
-        final boolean isDark = Theme.isCurrentThemeDark();
-        useBlackText = !isDark && parentExpanded < 0.8f && isButtonColorLight();
-        textColor = useBlackText ? Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider) : Color.WHITE;
-        subtitleColor = useBlackText ? multAlpha(textColor, 0.88f) : 0xF2FFFFFF;
-        icon.setColorFilter(useBlackText ? filterColorBlack : filterColorWhite);
+        // Luminous animated aurora pills pair with crisp bold white typography across all themes
+        textColor = Color.WHITE;
+        subtitleColor = 0xF5FFFFFF;
+        icon.setColorFilter(new PorterDuffColorFilter(0xFF00D4FF, PorterDuff.Mode.SRC_IN));
         iconPaint.setColor(textColor);
-        iconBadgePaint.setColor(useBlackText ? 0x16000000 : 0x24FFFFFF);
-        arrowPaint.setColor(multAlpha(textColor, 0.88f));
+        iconBadgePaint.setColor(0x38FFFFFF);
+        arrowPaint.setColor(multAlpha(textColor, 0.94f));
         invalidate();
     }
 
@@ -277,29 +279,103 @@ public class ProfileMusicView extends View {
         return bounce.isPressed();
     }
 
+    private void ensureAuroraShaders(float width) {
+        final float span = Math.max(dp(96), width * 1.45f);
+        if (auroraShader != null && Math.abs(cachedShaderWidth - span) < dp(6)) {
+            return;
+        }
+        cachedShaderWidth = span;
+        final boolean isBalance = this instanceof ProfileBalanceView;
+        final int[] fillColors = isBalance
+            ? new int[]{
+                multAlpha(0xFF0EA5E9, 0.85f),
+                multAlpha(0xFF7C3AED, 0.85f),
+                multAlpha(0xFF10B981, 0.85f),
+                multAlpha(0xFF00D4FF, 0.85f)
+            }
+            : new int[]{
+                multAlpha(0xFF7C3AED, 0.86f),
+                multAlpha(0xFF0284C7, 0.86f),
+                multAlpha(0xFF00D4FF, 0.86f),
+                multAlpha(0xFF10B981, 0.86f),
+                multAlpha(0xFFEC4899, 0.86f)
+            };
+        auroraShader = new LinearGradient(
+            0f, 0f, span, 0f,
+            fillColors,
+            null,
+            Shader.TileMode.MIRROR
+        );
+        auroraFillPaint.setShader(auroraShader);
+
+        final int[] rimColors = new int[]{
+            0x8000D4FF,
+            0xDCFFFFFF,
+            multAlpha(0xFF7C3AED, 0.78f),
+            multAlpha(0xFF10B981, 0.78f),
+            0x8000D4FF
+        };
+        rimShader = new LinearGradient(
+            0f, 0f, span, 0f,
+            rimColors,
+            null,
+            Shader.TileMode.MIRROR
+        );
+        strokePaint.setStyle(Paint.Style.STROKE);
+        strokePaint.setStrokeWidth(dpf2(1.2f));
+        strokePaint.setShader(rimShader);
+    }
+
     protected float getContentWidth(float maxWidth) {
-        final float textWidth = Math.max(0, maxWidth - dp(20) - dp(18f) - dp(10));
+        // Icon badge (18dp) + text + animated 3-bar equalizer (14dp) + chevron (9dp)
+        final float fixedWidth = dp(20) + dp(18f) + dp(14f) + dp(9f);
+        final float textWidth = Math.max(0, maxWidth - fixedWidth);
         this.author.ellipsize(textWidth * 0.52f);
         this.title.ellipsize(Math.max(0, textWidth - this.author.getWidth()));
-        return dp(18f) + this.author.getWidth() + this.title.getWidth() + dp(10);
+        return dp(18f) + this.author.getWidth() + this.title.getWidth() + dp(14f) + dp(9f);
     }
 
     protected void drawContent(Canvas canvas, float alpha) {
         final float cy = getHeight() / 2f;
+        final float t = SystemClock.elapsedRealtime() * 0.0055f;
 
-        final int iconSz = dp(12);
-        icon.setBounds(0, (int) (cy - iconSz / 2f), iconSz, (int) (cy + iconSz / 2f));
+        // Luminous circular icon badge + bright cyan music note
+        final float badgeR = dpf2(7.5f);
+        iconBadgePaint.setColor(multAlpha(0x38FFFFFF, alpha));
+        canvas.drawCircle(badgeR, cy, badgeR, iconBadgePaint);
+
+        final int iconSz = dp(10.5f);
+        icon.setBounds(
+            (int) (badgeR - iconSz / 2f),
+            (int) (cy - iconSz / 2f),
+            (int) (badgeR + iconSz / 2f),
+            (int) (cy + iconSz / 2f)
+        );
         icon.setAlpha((int) (255 * alpha));
         icon.draw(canvas);
 
-        canvas.translate(dp(16f), 0);
+        canvas.translate(dp(18f), 0);
         this.author.draw(canvas, 0, cy, textColor, alpha);
         canvas.translate(this.author.getWidth(), 0);
-        this.title.draw(canvas, 0, cy, subtitleColor, 0.92f * alpha);
-        canvas.translate(this.title.getWidth() + dpf2(5.5f), cy);
+        this.title.draw(canvas, 0, cy, subtitleColor, 0.96f * alpha);
+        canvas.translate(this.title.getWidth() + dp(5f), 0);
 
-        arrowPaint.setStrokeWidth(dpf2(1.4f));
-        arrowPaint.setColor(multAlpha(textColor, 0.88f * alpha));
+        // Smoothly animated 3-bar colorful music equalizer
+        final int[] eqColors = {0xFF00D4FF, 0xFFFFFFFF, 0xFF10B981};
+        final float barW = dpf2(2.0f);
+        final float barGap = dpf2(1.6f);
+        for (int i = 0; i < 3; i++) {
+            final float wave = 0.5f + 0.5f * (float) Math.sin(t + i * 1.45f);
+            final float barH = dpf2(3.6f) + dpf2(6.4f) * wave;
+            final float bx = i * (barW + barGap);
+            eqBarRect.set(bx, cy - barH / 2f, bx + barW, cy + barH / 2f);
+            equalizerPaint.setColor(multAlpha(eqColors[i], 0.96f * alpha));
+            canvas.drawRoundRect(eqBarRect, barW / 2f, barW / 2f, equalizerPaint);
+        }
+
+        canvas.translate(dp(13.5f), cy);
+        arrowPaint.setStrokeWidth(dpf2(1.45f));
+        arrowPaint.setColor(multAlpha(textColor, 0.94f * alpha));
         canvas.drawPath(arrowPath, arrowPaint);
     }
 
@@ -344,7 +420,7 @@ public class ProfileMusicView extends View {
             left = (getWidth() - containerWidth) / 2f;
         }
 
-        final float pillH = dp(23) * alpha;
+        final float pillH = dp(24) * alpha;
         final float pillTop = (getHeight() - pillH) / 2f;
         rect.set(left, pillTop, left + containerWidth, pillTop + pillH);
         final float radius = rect.height() / 2f;
@@ -361,7 +437,7 @@ public class ProfileMusicView extends View {
             glass.setAlpha((int) (0xFF * alpha));
             glass.draw(canvas);
         } else {
-            final float bgAlpha = hasColorById ? 0.14f : 1f;
+            final float bgAlpha = hasColorById ? 0.14f : 0.65f;
             backgroundPaint.setShadowLayer(0, 0, 0, 0);
             int wasAlpha = backgroundPaint.getAlpha();
             backgroundPaint.setAlpha((int) (wasAlpha * alpha * bgAlpha));
@@ -371,8 +447,8 @@ public class ProfileMusicView extends View {
                 if (radialGradient == null || radialGradientWidth != rect.width()) {
                     radialGradientWidth = rect.width();
                     radialGradient = new RadialGradient(
-                        rect.width() / 2f, dp(23) / 2f, rect.width() * 0.65f,
-                        Theme.multAlpha(buttonColor, 0.85f), buttonColor,
+                        rect.width() / 2f, dp(24) / 2f, rect.width() * 0.65f,
+                        Theme.multAlpha(buttonColor, 0.72f), buttonColor,
                         Shader.TileMode.CLAMP
                     );
                     shaderPaint.setShader(radialGradient);
@@ -384,30 +460,31 @@ public class ProfileMusicView extends View {
             }
         }
 
-        // Rich frosted contrast backdrop behind bold text so it pops clearly over any profile header
-        scrimPaint.setColor(multAlpha(useBlackText ? 0x18000000 : 0x52000000, alpha));
-        canvas.drawRoundRect(rect, radius, radius, scrimPaint);
+        // Luminous smoothly animated colorful aurora glass fill (never dark!)
+        ensureAuroraShaders(rect.width());
+        final long nowMs = SystemClock.elapsedRealtime();
+        final float span = Math.max(dp(96), cachedShaderWidth);
+        final float phaseShift = ((nowMs % 5200L) / 5200f) * (span * 2f);
+        auroraMatrix.setTranslate(rect.left - phaseShift, rect.top);
+        auroraShader.setLocalMatrix(auroraMatrix);
+        auroraFillPaint.setAlpha((int) (0xFF * alpha));
+        canvas.drawRoundRect(rect, radius, radius, auroraFillPaint);
 
-        // Subtle pearlescent top-glass sheen
+        // Pearlescent top-glass glossy highlight
         gradientOverlayPaint.setShader(new LinearGradient(
             rect.left, rect.top, rect.left, rect.bottom,
-            new int[]{multAlpha(useBlackText ? 0x18FFFFFF : 0x22FFFFFF, alpha), multAlpha(0x00FFFFFF, alpha)},
+            new int[]{multAlpha(0x46FFFFFF, alpha), multAlpha(0x00FFFFFF, alpha)},
             null,
             Shader.TileMode.CLAMP
         ));
         canvas.drawRoundRect(rect, radius, radius, gradientOverlayPaint);
 
-        // Clean frosted glass rim stroke
-        strokePaint.setStyle(Paint.Style.STROKE);
-        strokePaint.setStrokeWidth(dpf2(1.0f));
-        strokePaint.setShader(new LinearGradient(
-            rect.left, rect.top, rect.left, rect.bottom,
-            new int[]{multAlpha(useBlackText ? 0x26000000 : 0x48FFFFFF, alpha), multAlpha(useBlackText ? 0x10000000 : 0x18FFFFFF, alpha)},
-            null,
-            Shader.TileMode.CLAMP
-        ));
+        // Animated shimmering iridescent glass rim stroke
+        final float rimShift = ((nowMs % 4200L) / 4200f) * (span * 2f);
+        rimMatrix.setTranslate(rect.left + rimShift, rect.top);
+        rimShader.setLocalMatrix(rimMatrix);
+        strokePaint.setAlpha((int) (0xFF * alpha));
         canvas.drawRoundRect(rect, radius, radius, strokePaint);
-        strokePaint.setShader(null);
 
         clipPath.rewind();
         clipPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
@@ -418,7 +495,11 @@ public class ProfileMusicView extends View {
         drawContent(canvas, alpha);
 
         canvas.restore();
-
         canvas.restore();
+
+        // Keep the colorful aurora gradient & music equalizer smoothly animated while visible
+        if (alpha > 0.02f && getVisibility() == VISIBLE && isAttachedToWindow()) {
+            postInvalidateOnAnimation();
+        }
     }
 }
