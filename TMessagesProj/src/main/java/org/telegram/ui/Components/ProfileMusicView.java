@@ -2,8 +2,6 @@ package org.telegram.ui.Components;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.AndroidUtilities.dpf2;
-import static org.telegram.messenger.AndroidUtilities.lerp;
-import static org.telegram.messenger.LocaleController.formatString;
 import static org.telegram.messenger.LocaleController.getString;
 import static org.telegram.ui.ActionBar.Theme.multAlpha;
 
@@ -14,13 +12,12 @@ import android.graphics.LinearGradient;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RadialGradient;
 import android.graphics.PorterDuff;
 import android.graphics.PorterDuffColorFilter;
+import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
-import android.os.SystemClock;
 import android.text.TextUtils;
 import android.view.MotionEvent;
 import android.view.View;
@@ -29,13 +26,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.telegram.messenger.AndroidUtilities;
-import org.telegram.messenger.FileLoader;
-import org.telegram.messenger.LocaleController;
-import org.telegram.messenger.MessagesController;
 import org.telegram.messenger.R;
-import org.telegram.messenger.SharedConfig;
-import org.telegram.messenger.UserConfig;
-import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.ui.ActionBar.Theme;
@@ -63,6 +54,7 @@ public class ProfileMusicView extends View {
     private final Paint iconPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint iconBadgePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint equalizerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint scrimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint gradientOverlayPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint strokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint arrowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -70,7 +62,6 @@ public class ProfileMusicView extends View {
     private final Drawable icon;
 
     private final RectF rect = new RectF();
-    private final RectF barRect = new RectF();
 
     public void getButtonBoundsOnScreen(RectF bounds) {
         int[] location = new int[2];
@@ -93,9 +84,9 @@ public class ProfileMusicView extends View {
         arrowPaint.setStyle(Paint.Style.STROKE);
         arrowPaint.setStrokeCap(Paint.Cap.ROUND);
         arrowPaint.setStrokeJoin(Paint.Join.ROUND);
-        arrowPath.moveTo(0, -dpf2(3.33f));
-        arrowPath.lineTo(dpf2(3.16f), 0);
-        arrowPath.lineTo(0, dpf2(3.33f));
+        arrowPath.moveTo(0, -dpf2(3.4f));
+        arrowPath.lineTo(dpf2(3.2f), 0);
+        arrowPath.lineTo(0, dpf2(3.4f));
 
         equalizerPaint.setStyle(Paint.Style.FILL);
 
@@ -120,6 +111,7 @@ public class ProfileMusicView extends View {
     protected int textColor = Color.WHITE;
     private int subtitleColor = Color.WHITE;
     protected boolean hasProfileColor;
+    private boolean useBlackText;
     private float parentExpanded;
     private int buttonColor;
     private boolean hasColorById;
@@ -151,13 +143,13 @@ public class ProfileMusicView extends View {
 
     private void checkTextColor() {
         final boolean isDark = Theme.isCurrentThemeDark();
-        final boolean useBlackText = !isDark && parentExpanded < 0.8f && isButtonColorLight();
+        useBlackText = !isDark && parentExpanded < 0.8f && isButtonColorLight();
         textColor = useBlackText ? Theme.getColor(Theme.key_windowBackgroundWhiteBlackText, resourcesProvider) : Color.WHITE;
-        subtitleColor = useBlackText ? 0xFF6D28D9 : 0xFFE0F7FA;
-        icon.setColorFilter(new PorterDuffColorFilter(0xFF00D4FF, PorterDuff.Mode.SRC_IN));
+        subtitleColor = useBlackText ? multAlpha(textColor, 0.88f) : 0xF2FFFFFF;
+        icon.setColorFilter(useBlackText ? filterColorBlack : filterColorWhite);
         iconPaint.setColor(textColor);
-        iconBadgePaint.setColor(isDark ? 0x3300D4FF : 0x2200B4D8);
-        arrowPaint.setColor(0xFF00D4FF);
+        iconBadgePaint.setColor(useBlackText ? 0x16000000 : 0x24FFFFFF);
+        arrowPaint.setColor(multAlpha(textColor, 0.88f));
         invalidate();
     }
 
@@ -170,8 +162,6 @@ public class ProfileMusicView extends View {
         }
     }
 
-
-
     public void setMusicDocument(TLRPC.Document document) {
         CharSequence author = getAuthor(document);
         CharSequence title = getTitle(document);
@@ -183,7 +173,7 @@ public class ProfileMusicView extends View {
                 author = "";
             }
         } else if (!TextUtils.isEmpty(title)) {
-            title = " • " + title;
+            title = " - " + title;
         } else {
             title = "";
         }
@@ -199,16 +189,11 @@ public class ProfileMusicView extends View {
             if (attribute instanceof TLRPC.TL_documentAttributeAudio) {
                 String title = attribute.title;
                 if (title == null || title.length() == 0) {
-                    title = FileLoader.getDocumentFileName(document);
+                    title = org.telegram.messenger.FileLoader.getDocumentFileName(document);
                 }
                 return title;
             }
         }
-        String fileName = FileLoader.getDocumentFileName(document);
-        if (!TextUtils.isEmpty(fileName)) {
-            return fileName;
-        }
-//        return getString(R.string.AudioUnknownTitle);
         return null;
     }
 
@@ -228,8 +213,8 @@ public class ProfileMusicView extends View {
     }
 
     public void setText(CharSequence author, CharSequence title) {
-        this.author = new Text(author, 12.2f, AndroidUtilities.bold());
-        this.title = new Text(title, 12f);
+        this.author = new Text(author, 12f, AndroidUtilities.bold());
+        this.title = new Text(title, 12f, AndroidUtilities.bold());
 
         setContentDescription(getString(R.string.AccDescrProfileMusic) + " " + author + " — " + title);
     }
@@ -292,52 +277,29 @@ public class ProfileMusicView extends View {
     }
 
     protected float getContentWidth(float maxWidth) {
-        final float eqWidth = dp(14);
-        final float textWidth = Math.max(0, maxWidth - dp(18) - dp(20f) - eqWidth - dp(10));
-        this.author.ellipsize(textWidth / 2f);
+        final float textWidth = Math.max(0, maxWidth - dp(20) - dp(18f) - dp(10));
+        this.author.ellipsize(textWidth * 0.52f);
         this.title.ellipsize(Math.max(0, textWidth - this.author.getWidth()));
-        return dp(20f) + this.author.getWidth() + this.title.getWidth() + eqWidth + dp(10);
+        return dp(18f) + this.author.getWidth() + this.title.getWidth() + dp(10);
     }
 
     protected void drawContent(Canvas canvas, float alpha) {
         final float cy = getHeight() / 2f;
-        final float eqWidth = dp(14);
-        final float badgeRadius = dp(8f);
-        canvas.drawCircle(badgeRadius, cy, badgeRadius, iconBadgePaint);
 
-        final int iconSz = dp(11);
-        icon.setBounds((int) (badgeRadius - iconSz / 2f), (int) (cy - iconSz / 2f), (int) (badgeRadius + iconSz / 2f), (int) (cy + iconSz / 2f));
+        final int iconSz = dp(12);
+        icon.setBounds(0, (int) (cy - iconSz / 2f), iconSz, (int) (cy + iconSz / 2f));
+        icon.setAlpha((int) (255 * alpha));
         icon.draw(canvas);
 
-        canvas.translate(dp(20f), 0);
+        canvas.translate(dp(16f), 0);
         this.author.draw(canvas, 0, cy, textColor, alpha);
         canvas.translate(this.author.getWidth(), 0);
         this.title.draw(canvas, 0, cy, subtitleColor, 0.92f * alpha);
-        canvas.translate(this.title.getWidth() + dp(4), 0);
+        canvas.translate(this.title.getWidth() + dpf2(5.5f), cy);
 
-        final long now = SystemClock.elapsedRealtime();
-        final int[] eqColors = new int[]{0xFF00D4FF, 0xFF7C3AED, 0xFF10B981};
-        final float barW = dpf2(2.2f);
-        final float barGap = dpf2(1.8f);
-        final float maxBarH = dp(10f) * alpha;
-        final float minBarH = dp(3.2f) * alpha;
-        for (int i = 0; i < 3; i++) {
-            float wave = (float) (0.5f + 0.5f * Math.sin((now / 180.0) + i * 1.35));
-            float bh = lerp(minBarH, maxBarH, wave);
-            float bx = i * (barW + barGap);
-            equalizerPaint.setColor(multAlpha(eqColors[i], alpha));
-            barRect.set(bx, cy - bh / 2f, bx + barW, cy + bh / 2f);
-            canvas.drawRoundRect(barRect, barW / 2f, barW / 2f, equalizerPaint);
-        }
-        canvas.translate(eqWidth, 0);
-
-        arrowPaint.setStrokeWidth(dpf2(1.25f));
-        canvas.translate(dpf2(3.2f), cy);
+        arrowPaint.setStrokeWidth(dpf2(1.4f));
+        arrowPaint.setColor(multAlpha(textColor, 0.88f * alpha));
         canvas.drawPath(arrowPath, arrowPaint);
-
-        if (alpha > 0.05f && getVisibility() == VISIBLE) {
-            postInvalidateOnAnimation();
-        }
     }
 
     private boolean hasVisibleCompanion() {
@@ -346,7 +308,7 @@ public class ProfileMusicView extends View {
     }
 
     private float getPillWidth(float maxWidth) {
-        return dp(16) + getContentWidth(maxWidth);
+        return dp(20) + getContentWidth(maxWidth);
     }
 
     @Override
@@ -354,7 +316,7 @@ public class ProfileMusicView extends View {
         if (this.author == null || this.title == null) return;
 
         final float alpha = Utilities.clamp01((currentHeight) / dp(21));
-        final float scale = bounce.getScale(0.02f);
+        final float scale = bounce.getScale(0.025f);
         if (alpha <= 0) {
             if (glass != null) {
                 glass.setAlpha(0);
@@ -372,21 +334,24 @@ public class ProfileMusicView extends View {
             ProfileMusicView trailing = trailingView != null ? trailingView : this;
             // Reserve the balance first so long song titles cannot push it offscreen.
             float trailingWidth = trailing.getPillWidth(maxWidth / 2f);
-            float leadingWidth = leading.getPillWidth(Math.max(0, maxWidth - trailingWidth - dp(6)));
-            left = (getWidth() - leadingWidth - dp(6) - trailingWidth) / 2f;
+            float leadingWidth = leading.getPillWidth(Math.max(0, maxWidth - trailingWidth - dp(8)));
+            left = (getWidth() - leadingWidth - dp(8) - trailingWidth) / 2f;
             containerWidth = leadingView != null ? trailingWidth : leadingWidth;
-            if (leadingView != null) left += leadingWidth + dp(6);
+            if (leadingView != null) left += leadingWidth + dp(8);
         } else {
             containerWidth = getPillWidth(maxWidth);
             left = (getWidth() - containerWidth) / 2f;
         }
 
-        rect.set(left, dp(10), left + containerWidth, dp(10) + dp(17) * alpha);
+        final float pillH = dp(23) * alpha;
+        final float pillTop = (getHeight() - pillH) / 2f;
+        rect.set(left, pillTop, left + containerWidth, pillTop + pillH);
+        final float radius = rect.height() / 2f;
+
         canvas.save();
         canvas.scale(scale, scale, rect.centerX(), getHeight() / 2f);
 
         if (glass != null) {
-            final float radius = rect.height() / 2f;
             if (glassRadius != radius) {
                 glassRadius = radius;
                 glass.setRadius(radius);
@@ -395,18 +360,18 @@ public class ProfileMusicView extends View {
             glass.setAlpha((int) (0xFF * alpha));
             glass.draw(canvas);
         } else {
-            final float bgAlpha = hasColorById ? 0.1f : 1f;
+            final float bgAlpha = hasColorById ? 0.14f : 1f;
             backgroundPaint.setShadowLayer(0, 0, 0, 0);
             int wasAlpha = backgroundPaint.getAlpha();
             backgroundPaint.setAlpha((int) (wasAlpha * alpha * bgAlpha));
-            canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, backgroundPaint);
+            canvas.drawRoundRect(rect, radius, radius, backgroundPaint);
             backgroundPaint.setAlpha(wasAlpha);
             if (hasColorById && buttonColor != 0) {
                 if (radialGradient == null || radialGradientWidth != rect.width()) {
                     radialGradientWidth = rect.width();
                     radialGradient = new RadialGradient(
-                        rect.width() / 2f, dp(17) / 2f, rect.width() * 0.65f,
-                        Theme.multAlpha(buttonColor, 0.8f), buttonColor,
+                        rect.width() / 2f, dp(23) / 2f, rect.width() * 0.65f,
+                        Theme.multAlpha(buttonColor, 0.85f), buttonColor,
                         Shader.TileMode.CLAMP
                     );
                     shaderPaint.setShader(radialGradient);
@@ -414,35 +379,41 @@ public class ProfileMusicView extends View {
                 matrix.setTranslate(rect.left, rect.top);
                 radialGradient.setLocalMatrix(matrix);
                 shaderPaint.setAlpha((int) (0xFF * alpha));
-                canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, shaderPaint);
+                canvas.drawRoundRect(rect, radius, radius, shaderPaint);
             }
         }
 
-        gradientOverlayPaint.setShader(new LinearGradient(
-            rect.left, rect.top, rect.right, rect.bottom,
-            new int[]{multAlpha(0x2800D4FF, alpha), multAlpha(0x227C3AED, alpha), multAlpha(0x2410B981, alpha)},
-            null,
-            Shader.TileMode.CLAMP
-        ));
-        canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, gradientOverlayPaint);
+        // Rich frosted contrast backdrop behind bold text so it pops clearly over any profile header
+        scrimPaint.setColor(multAlpha(useBlackText ? 0x18000000 : 0x52000000, alpha));
+        canvas.drawRoundRect(rect, radius, radius, scrimPaint);
 
-        strokePaint.setStyle(Paint.Style.STROKE);
-        strokePaint.setStrokeWidth(dpf2(1.2f));
-        strokePaint.setShader(new LinearGradient(
-            rect.left, rect.top, rect.right, rect.bottom,
-            new int[]{multAlpha(0xCC00D4FF, alpha), multAlpha(0xAA7C3AED, alpha), multAlpha(0xCC10B981, alpha)},
+        // Subtle pearlescent top-glass sheen
+        gradientOverlayPaint.setShader(new LinearGradient(
+            rect.left, rect.top, rect.left, rect.bottom,
+            new int[]{multAlpha(useBlackText ? 0x18FFFFFF : 0x22FFFFFF, alpha), multAlpha(0x00FFFFFF, alpha)},
             null,
             Shader.TileMode.CLAMP
         ));
-        canvas.drawRoundRect(rect, rect.height() / 2f, rect.height() / 2f, strokePaint);
+        canvas.drawRoundRect(rect, radius, radius, gradientOverlayPaint);
+
+        // Clean frosted glass rim stroke
+        strokePaint.setStyle(Paint.Style.STROKE);
+        strokePaint.setStrokeWidth(dpf2(1.0f));
+        strokePaint.setShader(new LinearGradient(
+            rect.left, rect.top, rect.left, rect.bottom,
+            new int[]{multAlpha(useBlackText ? 0x26000000 : 0x48FFFFFF, alpha), multAlpha(useBlackText ? 0x10000000 : 0x18FFFFFF, alpha)},
+            null,
+            Shader.TileMode.CLAMP
+        ));
+        canvas.drawRoundRect(rect, radius, radius, strokePaint);
         strokePaint.setShader(null);
 
         clipPath.rewind();
-        clipPath.addRoundRect(rect, rect.height() / 2f, rect.height() / 2f, Path.Direction.CW);
+        clipPath.addRoundRect(rect, radius, radius, Path.Direction.CW);
 
         canvas.save();
         canvas.clipPath(clipPath);
-        canvas.translate(rect.left + dp(8), 0);
+        canvas.translate(rect.left + dp(10), 0);
         drawContent(canvas, alpha);
 
         canvas.restore();
