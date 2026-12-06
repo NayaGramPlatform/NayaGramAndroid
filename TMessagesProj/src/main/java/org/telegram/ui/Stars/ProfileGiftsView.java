@@ -13,8 +13,12 @@ import android.graphics.Paint;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
+import android.view.VelocityTracker;
 import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewParent;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.LinearInterpolator;
 
@@ -36,20 +40,49 @@ import org.telegram.ui.Components.CubicBezierInterpolator;
 import org.telegram.ui.ProfileActivity;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 
 public class ProfileGiftsView extends View implements NotificationCenter.NotificationCenterDelegate {
+
+    private static final float IDLE_ANGULAR_SPEED = 0.28f;
+    private static final float MAX_ANGULAR_SPEED = 14.0f;
+    private static final float TWO_PI = (float) (Math.PI * 2.0);
 
     private final int currentAccount;
     private final long dialogId;
     private final View avatarContainer;
     private final ProfileActivity.AvatarImageView avatarImage;
     private final Theme.ResourcesProvider resourcesProvider;
+    private final int touchSlop;
+    private final int[] locationOnScreen = new int[2];
+    private final RectF carouselZone = new RectF();
+    private final ArrayList<Gift> drawOrder = new ArrayList<>();
+    private final Comparator<Gift> depthComparator = (a, b) -> Float.compare(a.drawZ, b.drawZ);
+
+    private View frontOverlayView;
+    private float carouselAngle = 0f;
+    private float angularVelocity = IDLE_ANGULAR_SPEED;
+    private float idleDirection = 1f;
+    private float dragOffsetY = 0f;
+    private float dragOffsetYVel = 0f;
+    private float animTime = 0f;
+    private long lastFrameTimeNanos = 0L;
+    private float lastRadiusX = 1f;
+    private boolean isCarouselDragging = false;
+    private boolean trackingTouch = false;
+    private float downX, downY, lastX, lastY;
+    private int lastFrontIndex = -1;
+    private VelocityTracker velocityTracker;
 
     private boolean active = true;
     public void setActive(boolean f) {
         this.active = f;
+        if (!f) {
+            resetTouchState();
+        }
     }
 
     public ProfileGiftsView(Context context, int currentAccount, long dialogId, @NonNull View avatarContainer, ProfileActivity.AvatarImageView avatarImage, Theme.ResourcesProvider resourcesProvider) {
@@ -62,6 +95,43 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         this.avatarImage = avatarImage;
 
         this.resourcesProvider = resourcesProvider;
+        this.touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+    }
+
+    public View createFrontOverlayView(Context context) {
+        frontOverlayView = new View(context) {
+            @Override
+            protected void onDraw(@NonNull Canvas canvas) {
+                drawFrontGifts(canvas);
+            }
+        };
+        frontOverlayView.setAlpha(getAlpha());
+        frontOverlayView.setVisibility(getVisibility());
+        return frontOverlayView;
+    }
+
+    @Override
+    public void setAlpha(float alpha) {
+        super.setAlpha(alpha);
+        if (frontOverlayView != null) {
+            frontOverlayView.setAlpha(alpha);
+        }
+    }
+
+    @Override
+    public void setVisibility(int visibility) {
+        super.setVisibility(visibility);
+        if (frontOverlayView != null) {
+            frontOverlayView.setVisibility(visibility);
+        }
+    }
+
+    @Override
+    public void invalidate() {
+        super.invalidate();
+        if (frontOverlayView != null) {
+            frontOverlayView.invalidate();
+        }
     }
 
     public float expandProgress, collapseProgress;
@@ -86,13 +156,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private float actionBarProgress;
 
     public void setActionBarActionMode(float progress) {
-//        if (Theme.isCurrentThemeDark()) {
-//            return;
-//        }
         actionBarProgress = progress;
         invalidate();
     }
-
 
     private float left, right, cy;
     private float expandY, maxExpandY;
@@ -137,6 +203,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             gift.emojiDrawable.addView(this);
         }
 
+        lastFrameTimeNanos = 0L;
         update();
     }
 
@@ -149,6 +216,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         for (Gift gift : gifts) {
             gift.emojiDrawable.removeView(this);
         }
+        resetTouchState();
+        lastFrameTimeNanos = 0L;
     }
 
     @Override
@@ -170,6 +239,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         private StarsReactionsSheet.Particles particles;
 
         public int position = -1;
+
+        public float drawX, drawY, drawScale, drawRotate, drawAlpha, drawGradAlpha, drawZ;
+        public boolean drawVisible;
 
         public Gift(TL_stars.TL_starGiftUnique gift) {
             id = gift.id;
@@ -270,10 +342,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final TLRPC.EmojiStatus emojiStatus;
         if (dialogId >= 0) {
             final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
-            emojiStatus = user == null ? null : user.emoji_status;
+            emojiStatus = user != null ? user.emoji_status : null;
         } else {
-            final TLRPC.User chat = MessagesController.getInstance(currentAccount).getUser(-dialogId);
-            emojiStatus = chat == null ? null : chat.emoji_status;
+            final TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+            emojiStatus = chat != null ? chat.emoji_status : null;
         }
         if (emojiStatus instanceof TLRPC.TL_emojiStatusCollectible) {
             giftIds.add(((TLRPC.TL_emojiStatusCollectible) emojiStatus).collectible_id);
@@ -315,7 +387,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             if (oldGift != null) {
                 g.copy(oldGift);
             } else {
-                g.gradient = new RadialGradient(0, 0, dp(22.5f), new int[]{g.color, Theme.multAlpha(g.color, 0.0f)}, new float[]{0, 1}, Shader.TileMode.CLAMP);
+                g.gradient = new RadialGradient(0, 0, dp(22.5f), new int[] { g.color, Theme.multAlpha(g.color, 0.0f) }, new float[] { 0, 1 }, Shader.TileMode.CLAMP);
                 g.gradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 g.gradientPaint.setShader(g.gradient);
                 if (g.document != null) {
@@ -332,7 +404,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
 
         List<Integer> positions = new ArrayList<>();
-        for (int i = 0; i < maxCount; i++) {
+        for (int i = 0; i < maxCount; ++i) {
             positions.add(i);
         }
 
@@ -371,9 +443,36 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final TimeInterpolator giftCollapseXInterpolator = new DecelerateInterpolator();
     private final TimeInterpolator giftCollapseYInterpolator = new LinearInterpolator();
 
-    @Override
-    protected void dispatchDraw(@NonNull Canvas canvas) {
-        if (gifts.isEmpty() || expandProgress >= 1.0f || collapseProgress <= 0f) return;
+    private void computeCarouselFrame() {
+        final long now = System.nanoTime();
+        final float dt;
+        if (lastFrameTimeNanos == 0L) {
+            dt = 0.016f;
+        } else {
+            dt = Utilities.clamp((now - lastFrameTimeNanos) / 1_000_000_000f, 0.001f, 0.05f);
+        }
+        lastFrameTimeNanos = now;
+        animTime += dt;
+
+        if (!isCarouselDragging) {
+            carouselAngle += angularVelocity * dt;
+            final float targetSpeed = idleDirection * IDLE_ANGULAR_SPEED;
+            final float decay = (float) Math.exp(-dt * 2.6f);
+            angularVelocity = targetSpeed + (angularVelocity - targetSpeed) * decay;
+
+            // Damped harmonic spring back for vertical balloon tug
+            final float accelY = -140f * dragOffsetY - 14f * dragOffsetYVel;
+            dragOffsetYVel += accelY * dt;
+            dragOffsetY += dragOffsetYVel * dt;
+            if (Math.abs(dragOffsetY) < 0.05f && Math.abs(dragOffsetYVel) < 0.05f) {
+                dragOffsetY = 0f;
+                dragOffsetYVel = 0f;
+            }
+        }
+
+        if (carouselAngle > TWO_PI || carouselAngle < -TWO_PI) {
+            carouselAngle %= TWO_PI;
+        }
 
         final float realX = avatarContainer.getX();
         final float realY = avatarContainer.getY();
@@ -386,61 +485,50 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         final float aw = Math.max(realW, sz);
         final float ah = Math.max(realH, sz);
 
-
-        canvas.save();
-        canvas.clipRect(0, 0, getWidth(), expandY);
-
         final float acx = ax + aw / 2.0f;
         final float acy = ay + ah / 2.0f;
 
         final float realCX = realX + realW / 2.0f;
         final float realCY = realY + realH / 2.0f;
 
-        float expandScale = expandY / maxExpandY;
-        float closedAlpha = Utilities.clamp01((expandY - (AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight())) / dp(50));
+        final float expandScale = maxExpandY > 0f ? (expandY / maxExpandY) : 1f;
+        final float closedAlpha = Utilities.clamp01((expandY - (AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight())) / dp(50));
 
-        for (int i = 0; i < gifts.size(); ++i) {
+        final float avatarRadius = aw * 0.5f;
+        final float radiusX = Math.max(dp(74), Math.min(getWidth() * 0.40f, avatarRadius + dp(78))) * Utilities.clamp(expandScale, 0.45f, 1.15f);
+        final float radiusY = dp(24) * Utilities.clamp(expandScale, 0.45f, 1.15f);
+        lastRadiusX = radiusX;
+
+        carouselZone.set(
+                acx - radiusX - dp(32),
+                acy - radiusY - dp(44),
+                acx + radiusX + dp(32),
+                acy + radiusY + dp(44)
+        );
+
+        drawOrder.clear();
+        final int count = gifts.size();
+        final float gsz = dp(45);
+        int frontCandidate = -1;
+        float bestFrontZ = -2f;
+
+        for (int i = 0; i < count; ++i) {
             final Gift gift = gifts.get(i);
             final float enter = gift.animatedFloat.set(1.0f);
-            float scale = lerp(0.5f, 1.0f, enter);
-            final float alpha = enter * (1.0f - expandProgress) * (1.0f - actionBarProgress) * (closedAlpha);
+            final float alpha = enter * (1.0f - expandProgress) * (1.0f - actionBarProgress) * closedAlpha;
 
-            float gx, gy;
-            float delayValue;
+            final float phase = i * (TWO_PI / Math.max(1, count));
+            final float angle = carouselAngle + phase;
+            final float cosA = (float) Math.cos(angle);
+            final float sinA = (float) Math.sin(angle); // -1 = back behind avatar, +1 = front of avatar
+            final float depthT = (sinA + 1f) * 0.5f;
 
-            switch (gift.position) {
-                case 0: // left
-                    gx = acx / 2f - (dp(20) * expandScale);
-                    gy = acy - dp(13);
-                    delayValue = 1.6f;
-                    break;
-                case 1: // top left
-                    gx = acx * 2f / 3f - (dp(6) * expandScale);
-                    gy = ay - dp(4);
-                    delayValue = 0;
-                    break;
-                case 2: // bottom left
-                    gx = acx * 2f / 3f - (dp(12) * expandScale);
-                    gy = ay + ah - dp(16);
-                    delayValue = 0.9f;
-                    break;
-                case 3: // right
-                    gx = acx * 1.5f + (dp(20) * expandScale);
-                    gy = acy - dp(13);
-                    delayValue = 1.6f;
-                    break;
-                case 4: // top right
-                    gx = acx * 4f / 3f + (dp(12) * expandScale);
-                    gy = ay - dp(4);
-                    delayValue = 0.9f;
-                    break;
-                default: // bottom right
-                    gx = acx * 4f / 3f + (dp(12) * expandScale);
-                    gy = ay + ah - dp(16);
-                    delayValue = 0;
-                    break;
+            if (sinA > bestFrontZ) {
+                bestFrontZ = sinA;
+                frontCandidate = i;
             }
 
+            final float delayValue = (i % 3) * 0.6f;
             final float collapseProgressWithEnter;
             if (isOpening || enter >= 1f) {
                 collapseProgressWithEnter = collapseProgress;
@@ -452,58 +540,315 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             final float maxDelayFraction = 1.6f * delayFraction;
             final float intervalFraction = 1f - maxDelayFraction;
 
-            float delay = delayValue * delayFraction;
-            float collapse = collapseProgressWithEnter >= 1f - delay ? 1f
+            final float delay = delayValue * delayFraction;
+            final float collapse = collapseProgressWithEnter >= 1f - delay ? 1f
                     : Utilities.clamp01((collapseProgressWithEnter - maxDelayFraction + delay) / intervalFraction);
+
+            final float bobY = (float) Math.sin(animTime * 2.1f + i * 1.37f) * dp(4.5f) * collapse;
+            final float elasticY = dragOffsetY * lerp(0.55f, 1.15f, depthT) * collapse;
+
+            float gx = acx + cosA * radiusX;
+            float gy = acy + sinA * radiusY + bobY + elasticY;
+            float scale = lerp(0.5f, 1.0f, enter) * lerp(0.66f, 1.16f, depthT);
+
             if (collapse < 1f) {
                 gx = AndroidUtilities.lerp(realCX, gx, giftCollapseXInterpolator.getInterpolation(collapse));
                 gy = AndroidUtilities.lerp(realCY, gy, giftCollapseYInterpolator.getInterpolation(collapse));
                 scale = AndroidUtilities.lerp(scale / 2f, scale, collapse);
             }
 
-            gift.draw(canvas, gx, gy, scale, 0, alpha, 1f);
+            final float balloonSway = (float) Math.sin(animTime * 1.55f + i * 1.37f) * 5.0f
+                    + Utilities.clamp(-angularVelocity * 3.6f, -18f, 18f);
+
+            gift.drawX = gx;
+            gift.drawY = gy;
+            gift.drawScale = scale;
+            gift.drawRotate = balloonSway * collapse;
+            gift.drawAlpha = alpha * lerp(0.56f, 1.0f, depthT);
+            gift.drawGradAlpha = lerp(0.65f, 1.0f, depthT);
+            gift.drawZ = sinA;
+            gift.drawVisible = gift.drawAlpha > 0.005f;
+            gift.bounds.set(gx - gsz / 2f, gy - gsz / 2f, gx + gsz / 2f, gy + gsz / 2f);
+
+            drawOrder.add(gift);
+        }
+
+        if (isCarouselDragging && frontCandidate != -1 && lastFrontIndex != -1 && frontCandidate != lastFrontIndex && count > 1) {
+            try {
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            } catch (Exception ignore) {}
+        }
+        lastFrontIndex = frontCandidate;
+
+        Collections.sort(drawOrder, depthComparator);
+    }
+
+    @Override
+    protected void dispatchDraw(@NonNull Canvas canvas) {
+        if (gifts.isEmpty() || expandProgress >= 1.0f || collapseProgress <= 0f) {
+            carouselZone.setEmpty();
+            drawOrder.clear();
+            lastFrameTimeNanos = 0L;
+            return;
+        }
+
+        computeCarouselFrame();
+
+        canvas.save();
+        canvas.clipRect(0, 0, getWidth(), expandY);
+
+        for (int i = 0; i < drawOrder.size(); ++i) {
+            final Gift gift = drawOrder.get(i);
+            if (gift.drawVisible && gift.drawZ <= 0f) {
+                gift.draw(canvas, gift.drawX, gift.drawY, gift.drawScale, gift.drawRotate, gift.drawAlpha, gift.drawGradAlpha);
+            }
+        }
+
+        canvas.restore();
+
+        if (isAttachedToWindow()) {
+            postInvalidateOnAnimation();
+            if (frontOverlayView != null) {
+                frontOverlayView.postInvalidateOnAnimation();
+            }
+        }
+    }
+
+    public void drawFrontGifts(@NonNull Canvas canvas) {
+        if (gifts.isEmpty() || expandProgress >= 1.0f || collapseProgress <= 0f || drawOrder.isEmpty()) {
+            return;
+        }
+
+        canvas.save();
+        canvas.clipRect(0, 0, getWidth(), expandY);
+
+        for (int i = 0; i < drawOrder.size(); ++i) {
+            final Gift gift = drawOrder.get(i);
+            if (gift.drawVisible && gift.drawZ > 0f) {
+                gift.draw(canvas, gift.drawX, gift.drawY, gift.drawScale, gift.drawRotate, gift.drawAlpha, gift.drawGradAlpha);
+            }
         }
 
         canvas.restore();
     }
 
+    private boolean isCarouselInteractive() {
+        return active && !gifts.isEmpty() && expandProgress < 0.85f && collapseProgress > 0.25f && !carouselZone.isEmpty();
+    }
+
+    public boolean isInCarouselZone(float x, float y) {
+        return isCarouselInteractive() && carouselZone.contains(x, y);
+    }
+
+    public boolean isInCarouselZoneOnScreen(float rawX, float rawY) {
+        if (!isCarouselInteractive()) {
+            return false;
+        }
+        getLocationOnScreen(locationOnScreen);
+        return carouselZone.contains(rawX - locationOnScreen[0], rawY - locationOnScreen[1]);
+    }
+
     public Gift getGiftUnder(float x, float y) {
-        for (int i = 0; i < gifts.size(); ++i) {
-            if (gifts.get(i).bounds.contains(x, y))
-                return gifts.get(i);
+        final float pad = dp(6);
+        for (int i = drawOrder.size() - 1; i >= 0; --i) {
+            final Gift gift = drawOrder.get(i);
+            if (gift.drawVisible
+                    && x >= gift.bounds.left - pad && x <= gift.bounds.right + pad
+                    && y >= gift.bounds.top - pad && y <= gift.bounds.bottom + pad) {
+                return gift;
+            }
         }
         return null;
+    }
+
+    public Gift getFrontGiftUnder(float x, float y) {
+        final float pad = dp(6);
+        for (int i = drawOrder.size() - 1; i >= 0; --i) {
+            final Gift gift = drawOrder.get(i);
+            if (gift.drawVisible && gift.drawZ > 0f
+                    && x >= gift.bounds.left - pad && x <= gift.bounds.right + pad
+                    && y >= gift.bounds.top - pad && y <= gift.bounds.bottom + pad) {
+                return gift;
+            }
+        }
+        return null;
+    }
+
+    public boolean shouldParentInterceptTouch(MotionEvent ev) {
+        if (!isCarouselInteractive() || ev == null) {
+            return false;
+        }
+        final int action = ev.getActionMasked();
+        final float x = ev.getX();
+        final float y = ev.getY();
+        if (action == MotionEvent.ACTION_DOWN) {
+            if (getFrontGiftUnder(x, y) != null) {
+                return true;
+            }
+            if (isInCarouselZone(x, y)) {
+                downX = lastX = x;
+                downY = lastY = y;
+                trackingTouch = true;
+                isCarouselDragging = false;
+                initVelocityTracker(ev);
+            } else {
+                trackingTouch = false;
+            }
+            return false;
+        } else if (action == MotionEvent.ACTION_MOVE) {
+            if (trackingTouch) {
+                if (velocityTracker != null) {
+                    velocityTracker.addMovement(ev);
+                }
+                final float dx = x - downX;
+                final float dy = y - downY;
+                if (Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy) * 1.15f) {
+                    isCarouselDragging = true;
+                    lastX = x;
+                    lastY = y;
+                    if (pressedGift != null) {
+                        pressedGift.bounce.setPressed(false);
+                        pressedGift = null;
+                    }
+                    final ViewParent p = getParent();
+                    if (p != null) {
+                        p.requestDisallowInterceptTouchEvent(true);
+                    }
+                    return true;
+                } else if (Math.abs(dy) > touchSlop && Math.abs(dy) > Math.abs(dx)) {
+                    trackingTouch = false;
+                    recycleVelocityTracker();
+                }
+            }
+        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            trackingTouch = false;
+            recycleVelocityTracker();
+        }
+        return false;
+    }
+
+    private void initVelocityTracker(MotionEvent ev) {
+        if (velocityTracker != null) {
+            velocityTracker.clear();
+        } else {
+            velocityTracker = VelocityTracker.obtain();
+        }
+        velocityTracker.addMovement(ev);
+    }
+
+    private void recycleVelocityTracker() {
+        if (velocityTracker != null) {
+            velocityTracker.recycle();
+            velocityTracker = null;
+        }
+    }
+
+    private void resetTouchState() {
+        if (pressedGift != null) {
+            pressedGift.bounce.setPressed(false);
+            pressedGift = null;
+        }
+        isCarouselDragging = false;
+        trackingTouch = false;
+        recycleVelocityTracker();
     }
 
     private Gift pressedGift;
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (!active) return false;
-        final Gift hit = getGiftUnder(event.getX(), event.getY());
-        if (event.getAction() == MotionEvent.ACTION_DOWN) {
+        if (!isCarouselInteractive()) return false;
+        final int action = event.getActionMasked();
+        final float x = event.getX();
+        final float y = event.getY();
+
+        if (action == MotionEvent.ACTION_DOWN) {
+            final Gift hit = getGiftUnder(x, y);
+            if (hit == null && !isInCarouselZone(x, y)) {
+                return false;
+            }
+            downX = lastX = x;
+            downY = lastY = y;
+            trackingTouch = true;
+            isCarouselDragging = false;
+            initVelocityTracker(event);
             pressedGift = hit;
             if (pressedGift != null) {
                 pressedGift.bounce.setPressed(true);
             }
-        } else if (event.getAction() == MotionEvent.ACTION_MOVE) {
-            if (pressedGift != hit && pressedGift != null) {
-                pressedGift.bounce.setPressed(false);
-                pressedGift = null;
+            return true;
+        } else if (action == MotionEvent.ACTION_MOVE) {
+            if (!trackingTouch) return false;
+            if (velocityTracker != null) {
+                velocityTracker.addMovement(event);
             }
-        } else if (event.getAction() == MotionEvent.ACTION_UP) {
-            if (pressedGift != null) {
+            final float totalDx = x - downX;
+            final float totalDy = y - downY;
+
+            if (!isCarouselDragging) {
+                if (Math.abs(totalDx) > touchSlop && Math.abs(totalDx) >= Math.abs(totalDy) * 0.9f) {
+                    isCarouselDragging = true;
+                    lastX = x;
+                    lastY = y;
+                    if (pressedGift != null) {
+                        pressedGift.bounce.setPressed(false);
+                        pressedGift = null;
+                    }
+                    final ViewParent p = getParent();
+                    if (p != null) {
+                        p.requestDisallowInterceptTouchEvent(true);
+                    }
+                } else if (Math.abs(totalDy) > touchSlop && Math.abs(totalDy) > Math.abs(totalDx) * 1.15f) {
+                    resetTouchState();
+                    return false;
+                } else if (pressedGift != null && getGiftUnder(x, y) != pressedGift) {
+                    pressedGift.bounce.setPressed(false);
+                    pressedGift = null;
+                }
+            }
+
+            if (isCarouselDragging) {
+                final float stepDx = x - lastX;
+                final float stepDy = y - lastY;
+                lastX = x;
+                lastY = y;
+
+                final float denom = Math.max(dp(48), lastRadiusX);
+                final float deltaAngle = (stepDx / denom) * 1.45f;
+                carouselAngle += deltaAngle;
+                angularVelocity = Utilities.clamp(deltaAngle * 60f, -MAX_ANGULAR_SPEED, MAX_ANGULAR_SPEED);
+                if (Math.abs(stepDx) > 0.5f) {
+                    idleDirection = stepDx > 0f ? 1f : -1f;
+                }
+                final float maxPull = dp(22);
+                dragOffsetY = (float) Math.tanh((dragOffsetY + stepDy * 0.35f) / maxPull) * maxPull;
+                dragOffsetYVel = 0f;
+                invalidate();
+            }
+            return true;
+        } else if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+            if (!trackingTouch && !isCarouselDragging && pressedGift == null) {
+                return false;
+            }
+            if (isCarouselDragging) {
+                if (velocityTracker != null) {
+                    velocityTracker.addMovement(event);
+                    velocityTracker.computeCurrentVelocity(1000);
+                    final float vx = velocityTracker.getXVelocity();
+                    final float denom = Math.max(dp(48), lastRadiusX);
+                    angularVelocity = Utilities.clamp((vx / denom) * 1.35f, -MAX_ANGULAR_SPEED, MAX_ANGULAR_SPEED);
+                    if (Math.abs(vx) > dp(40)) {
+                        idleDirection = vx > 0f ? 1f : -1f;
+                    }
+                }
+            } else if (action == MotionEvent.ACTION_UP && pressedGift != null) {
                 onGiftClick(pressedGift);
-                pressedGift.bounce.setPressed(false);
-                pressedGift = null;
             }
-        } else if (event.getAction() == MotionEvent.ACTION_CANCEL) {
-            if (pressedGift != null) {
-                pressedGift.bounce.setPressed(false);
-                pressedGift = null;
-            }
+            resetTouchState();
+            invalidate();
+            return true;
         }
-        return pressedGift != null;
+        return trackingTouch || pressedGift != null;
     }
 
     public void onGiftClick(Gift gift) {
