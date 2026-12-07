@@ -59,8 +59,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     // ---- Calm, silky Telegram-iOS / Cherrygram orbital constants (logical dp) ----
     private static final double TWO_PI = Math.PI * 2.0;
-    private static final double CRUISE_SPEED = 0.18;          // rad/s (~35s serene full orbit)
-    private static final double MAX_SPEED = 2.4;              // rad/s (silky controlled fling)
+    private static final double CRUISE_SPEED = 0.115;         // rad/s (~55s serene Cherrygram/iOS orbit)
+    private static final double MAX_SPEED = 1.35;             // rad/s (silky slow fling, never rapid)
     private static final float REFERENCE_RADIUS_DP = 138.0f;
     private static final float GRAB_REACH = 1.18f;
     private static final double TAP_DURATION_SEC = 0.50;
@@ -125,9 +125,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     // Airy, petite 3-ring halo matching Cherrygram & Telegram-iOS proportions (24-36dp diameter at rest)
     private static final OrbitRing[] RINGS = new OrbitRing[]{
-            new OrbitRing(86.0f, 22.0, 11.0, 16.5f),
-            new OrbitRing(118.0f, 20.0, -9.0, 14.5f),
-            new OrbitRing(148.0f, 17.0, 6.0, 12.8f)
+            new OrbitRing(86.0f, 21.0, 10.0, 14.8f),
+            new OrbitRing(118.0f, 19.0, -8.5, 13.2f),
+            new OrbitRing(148.0f, 16.5, 5.5, 11.8f)
     };
     private static final int[] RING_FOR_GIFT = new int[]{1, 0, 2};
 
@@ -679,7 +679,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
             // 4. Crisp vivid NFT collectible gently floating inside
             if (emojiDrawable != null) {
-                final float shown = r * 1.28f * (1.0f + 0.08f * drawGrow);
+                final float shown = r * 1.32f * (1.0f + 0.08f * drawGrow);
                 final float swayDeg = 4.0f * (float) Math.sin(t * 0.50f);
                 final float driftX = r * 0.04f * (float) Math.sin(t * 0.43f);
                 final float driftY = r * 0.04f * (float) Math.sin(t * 0.61f + 1.0f);
@@ -715,9 +715,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
             canvas.restore(); // unclip
 
-            // 6. Ultra-clean thin glass rim stroke
-            dropRimPaint.setStrokeWidth(Utilities.clamp(r * 0.055f, dpf2(1.0f), dpf2(1.65f)));
-            dropRimPaint.setAlpha((int) (0xFF * alpha * 0.88f));
+            // 6. Ultra-delicate crystal glass rim stroke
+            dropRimPaint.setStrokeWidth(Utilities.clamp(r * 0.050f, dpf2(0.9f), dpf2(1.45f)));
+            dropRimPaint.setAlpha((int) (0xFF * alpha * 0.82f));
             if (useOrganicPath) {
                 canvas.drawPath(dropPath, dropRimPaint);
             } else {
@@ -809,9 +809,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 g.gradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 g.gradientPaint.setShader(g.gradient);
 
-                // Luminous pastel crystal soap-bubble fill (zero muddy dark shadows!)
+                // Ethereal crystal-clear liquid soap-bubble glass (exact Cherrygram transparency)
                 final int pastelCore = Color.argb(
-                        38,
+                        22,
                         Math.min(255, (Color.red(g.glassColor) + 255) / 2),
                         Math.min(255, (Color.green(g.glassColor) + 255) / 2),
                         Math.min(255, (Color.blue(g.glassColor) + 255) / 2)
@@ -820,11 +820,11 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                         -baseOrbR * 0.18f, -baseOrbR * 0.20f, baseOrbR * 1.15f,
                         new int[]{
                                 pastelCore,
-                                Theme.multAlpha(g.glassColor, 0.26f),
-                                Theme.multAlpha(g.glassRimColor, 0.56f),
-                                Theme.multAlpha(g.glassColor, 0.78f)
+                                Theme.multAlpha(g.glassColor, 0.17f),
+                                Theme.multAlpha(g.glassRimColor, 0.44f),
+                                Theme.multAlpha(g.glassColor, 0.64f)
                         },
-                        new float[]{0.0f, 0.54f, 0.85f, 1.0f},
+                        new float[]{0.0f, 0.56f, 0.86f, 1.0f},
                         Shader.TileMode.CLAMP
                 );
                 g.bubblePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -1110,9 +1110,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 if (!isSpinning) {
                     Double lagObj = formationLag.get(s);
                     double lag = lagObj != null ? lagObj : 0.0;
-                    double correction = Utilities.clamp(-0.55 * lag, -0.45, 0.45);
+                    double correction = Utilities.clamp(-0.30 * lag, -0.22, 0.22);
                     double targetSpeed = CRUISE_SPEED * orbitDirection * (1.0 + correction);
-                    s.speed += (targetSpeed - s.speed) * (1.0 - Math.exp(-dt / 0.70));
+                    double decayTau = Math.abs(s.speed) > CRUISE_SPEED * 1.8 ? 0.42 : 0.80;
+                    s.speed += (targetSpeed - s.speed) * (1.0 - Math.exp(-dt / decayTau));
                 }
                 s.speed = Utilities.clamp(s.speed, -MAX_SPEED, MAX_SPEED);
                 s.angle += s.speed * dt;
@@ -1172,7 +1173,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             float depthNorm = Utilities.clamp(homeZ / ringRad, -1.0f, 1.0f);
             float perspective = 1.0f + 0.16f * depthNorm * (1.0f - lift);
             float baseSize = s.ring.sizeDp * lastRingScale * (float) crowdFactor;
-            s.radiusDp = baseSize * (1.0f + 1.12f * lift) * perspective * (float) Math.max(s.presence, 0.0);
+            s.radiusDp = baseSize * (1.0f + 1.28f * lift) * perspective * (float) Math.max(s.presence, 0.0);
         }
 
         strikeCollisions(dt);
@@ -1545,7 +1546,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
             if (touchMode == TOUCH_SPIN) {
                 double ref = Math.max(60.0, REFERENCE_RADIUS_DP * lastRingScale);
-                double turn = (translationXdp - lastTranslationXdp) / ref;
+                double turn = (translationXdp - lastTranslationXdp) / (ref * 1.45);
                 for (int i = 0; i < gifts.size(); i++) {
                     gifts.get(i).angle -= turn;
                 }
@@ -1582,11 +1583,11 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
                 s.ring.tangent(s.angle, lastCenterXdp, lastCenterYdp, lastRingScale, tmpXY, tmpXYZ, tmpXYZ2);
                 float tanLenSq = Math.max(tmpXY[0] * tmpXY[0] + tmpXY[1] * tmpXY[1], 1.0f);
-                float along = ((vxDp * tmpXY[0] + vyDp * tmpXY[1]) / tanLenSq) * 0.45f;
+                float along = ((vxDp * tmpXY[0] + vyDp * tmpXY[1]) / tanLenSq) * 0.26f;
                 s.speed = Utilities.clamp((double) along, -MAX_SPEED, MAX_SPEED);
 
-                float restX = (vxDp - tmpXY[0] * along) * 0.65f;
-                float restY = (vyDp - tmpXY[1] * along) * 0.65f;
+                float restX = (vxDp - tmpXY[0] * along) * 0.50f;
+                float restY = (vyDp - tmpXY[1] * along) * 0.50f;
                 float restSpeed = (float) Math.hypot(restX, restY);
                 if (restSpeed > 950.0f) {
                     float scale = 950.0f / restSpeed;
@@ -1618,7 +1619,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 return true;
             } else if (touchMode == TOUCH_SPIN) {
                 double ref = Math.max(60.0, REFERENCE_RADIUS_DP * lastRingScale);
-                double spinSpeed = Utilities.clamp((-vxDp / (ref * 2.4)), -MAX_SPEED, MAX_SPEED);
+                double spinSpeed = Utilities.clamp((-vxDp / (ref * 3.6)), -MAX_SPEED, MAX_SPEED);
                 for (int i = 0; i < gifts.size(); i++) {
                     gifts.get(i).speed = spinSpeed;
                 }
