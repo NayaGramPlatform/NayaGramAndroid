@@ -17,8 +17,10 @@ import android.graphics.PorterDuffColorFilter;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
+import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.os.SystemClock;
+import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.MotionEvent;
 import android.view.View;
@@ -215,9 +217,18 @@ public class ProfileMusicView extends View {
         return null;
     }
 
+    private static TextPaint makeBoldMusicPaint(float sizeDp) {
+        TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+        paint.setTextSize(dp(sizeDp));
+        paint.setTypeface(Typeface.create(AndroidUtilities.bold(), Typeface.BOLD));
+        paint.setFakeBoldText(true);
+        paint.setShadowLayer(dpf2(1.4f), 0f, dpf2(0.5f), 0x4D000000);
+        return paint;
+    }
+
     public void setText(CharSequence author, CharSequence title) {
-        this.author = new Text(author, 12f, AndroidUtilities.bold());
-        this.title = new Text(title, 12f, AndroidUtilities.bold());
+        this.author = new Text(author, makeBoldMusicPaint(12.2f));
+        this.title = new Text(title, makeBoldMusicPaint(12.2f));
 
         setContentDescription(getString(R.string.AccDescrProfileMusic) + " " + author + " — " + title);
     }
