@@ -16,8 +16,6 @@ import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.graphics.SweepGradient;
-import android.os.SystemClock;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
@@ -52,34 +50,27 @@ import java.util.HashSet;
 import java.util.List;
 
 /**
- * Interactive 3D orbital liquid-crystal NFT gifts around the profile avatar.
- * Physics, 3-ring tilted orbits, tether grab/throw, elastic knock collisions,
- * and liquid drop wobble/pull/squash shading ported directly from official
- * Telegram-iOS (ProfileOrbit.swift, ProfileGiftOrbitsGestureRecognizer.swift,
- * ProfileGiftDrop.metal).
+ * Interactive 3D orbital crystal-bubble NFT gifts around the profile avatar.
+ * Models official Telegram-iOS / Cherrygram 3-ring tilted orbital mechanics,
+ * serene zero-gravity cruise, direct under-finger elastic grab-to-grow tether,
+ * soft collision bounces, and crystal-clear pastel glass soap-bubble rendering.
  */
 public class ProfileGiftsView extends View implements NotificationCenter.NotificationCenterDelegate {
 
-    // ---- Official Telegram-iOS ProfileOrbit constants (in logical dp == iOS pt) ----
+    // ---- Calm, silky Telegram-iOS / Cherrygram orbital constants (logical dp) ----
     private static final double TWO_PI = Math.PI * 2.0;
-    private static final double CRUISE_SPEED = 0.21;          // rad/s (~30s calm orbit like Telegram-iOS/Cherrygram)
-    private static final double MAX_SPEED = 2.8;              // rad/s (controlled smooth fling, never chaotic)
-    private static final float REFERENCE_RADIUS_DP = 138.0f;  // spin reference ring
-    private static final float GRAB_REACH = 1.15f;            // radii hit reach
+    private static final double CRUISE_SPEED = 0.18;          // rad/s (~35s serene full orbit)
+    private static final double MAX_SPEED = 2.4;              // rad/s (silky controlled fling)
+    private static final float REFERENCE_RADIUS_DP = 138.0f;
+    private static final float GRAB_REACH = 1.18f;
     private static final double TAP_DURATION_SEC = 0.50;
     private static final float TAP_MAX_DIST_DP = 8.0f;
     private static final float EDGE_SWIPE_BACK_DP = 16.0f;
     private static final float SPIN_DECISION_DP = 8.0f;
-    private static final double PRESENCE_STIFFNESS = 160.0;
-    private static final double PRESENCE_DAMPING = 9.5;
-    private static final int DROP_PATH_STEPS = 32;
+    private static final double PRESENCE_STIFFNESS = 140.0;
+    private static final double PRESENCE_DAMPING = 11.5;
+    private static final int DROP_PATH_STEPS = 64;
 
-    /**
-     * Exact 3 tilted 3D orbital rings from Telegram-iOS ProfileOrbitRing.all:
-     * Inner (96pt, tilt 30°, roll +14°, size 30pt),
-     * Middle (138pt, tilt 26°, roll -10°, size 26pt),
-     * Outer (176pt, tilt 22°, roll +6°, size 22pt).
-     */
     private static final class OrbitRing {
         final float radiusDp;
         final double sinTilt;
@@ -132,16 +123,29 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
     }
 
+    // Airy, petite 3-ring halo matching Cherrygram & Telegram-iOS proportions (24-36dp diameter at rest)
     private static final OrbitRing[] RINGS = new OrbitRing[]{
-            new OrbitRing(84.0f, 24.0, 12.0, 20.5f),
-            new OrbitRing(116.0f, 21.0, -9.0, 17.5f),
-            new OrbitRing(146.0f, 18.0, 6.0, 15.0f)
+            new OrbitRing(86.0f, 22.0, 11.0, 16.5f),
+            new OrbitRing(118.0f, 20.0, -9.0, 14.5f),
+            new OrbitRing(148.0f, 17.0, 6.0, 12.8f)
     };
     private static final int[] RING_FOR_GIFT = new int[]{1, 0, 2};
 
     private static float crowdScale(int count) {
         if (count <= 3) return 1.0f;
-        return Math.max(0.74f, 0.94f - 0.04f * (count - 4));
+        return Math.max(0.82f, 0.96f - 0.03f * (count - 4));
+    }
+
+    /**
+     * Lifts dark/muddy NFT backdrop colors into luminous pastel crystal soap-bubble tints
+     * so every bubble glows cleanly over both dark and light profile headers.
+     */
+    private static int brightenGlassTint(int rgb, float minSat, float minVal) {
+        float[] hsv = new float[3];
+        Color.colorToHSV(rgb | 0xFF000000, hsv);
+        hsv[1] = Utilities.clamp(Math.max(hsv[1] * 1.12f, minSat), 0.35f, 0.84f);
+        hsv[2] = Utilities.clamp(Math.max(hsv[2] * 1.35f, minVal), minVal, 1.0f);
+        return Color.HSVToColor(0xFF, hsv);
     }
 
     private static double wrapAngle(double a) {
@@ -158,7 +162,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             out[1] = 0f;
             return;
         }
-        double k = (len - 55.0 * Math.tanh(len / 110.0)) / len;
+        double k = (len - 46.0 * Math.tanh(len / 95.0)) / len;
         out[0] = (float) (vx * k);
         out[1] = (float) (vy * k);
     }
@@ -191,16 +195,13 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final float[] tmpXY = new float[2];
     private final float[] tmpTether = new float[2];
 
-    // Liquid crystal drop rendering tools (ProfileGiftDrop.metal ported to Android Canvas)
+    // Luminous crystal soap-bubble highlight tools
     private final Path dropPath = new Path();
     private final Paint dropRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dropSpecularPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dropBouncePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint dropShadePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint dropDimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint avatarRimGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF ovalScratch = new RectF();
-    private final Matrix shaderMatrix = new Matrix();
     private Shader rimGradient;
     private float cachedHighlightRadius = -1f;
 
@@ -221,7 +222,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private float lastBoundsMaxYdp = 360f;
     private float lastAvatarCxPx, lastAvatarCyPx, lastAvatarRadiusPx;
 
-    // Touch state (ProfileGiftOrbitsGestureRecognizer + ProfileOrbit.Touch)
+    // Touch state
     private int touchMode = TOUCH_NONE;
     private Gift heldGift = null;
     private double holdStartSec = 0.0;
@@ -252,8 +253,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         dropRimPaint.setStyle(Paint.Style.STROKE);
         dropSpecularPaint.setStyle(Paint.Style.FILL);
         dropBouncePaint.setStyle(Paint.Style.FILL);
-        dropShadePaint.setStyle(Paint.Style.FILL);
-        dropDimPaint.setStyle(Paint.Style.FILL);
         avatarRimGlowPaint.setStyle(Paint.Style.STROKE);
         avatarRimGlowPaint.setStrokeCap(Paint.Cap.ROUND);
     }
@@ -263,31 +262,25 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             return;
         }
         cachedHighlightRadius = r;
-        // Top-left lit glass rim (-0.55, -0.83) with soft iridescent pearl sheen
+        // Delicate top-left lit crystal soap-bubble rim
         rimGradient = new LinearGradient(
-                -r * 0.72f, -r * 0.90f, r * 0.72f, r * 0.90f,
-                new int[]{0xF2FFFFFF, 0x62D8F3FF, 0x1EFFFFFF, 0x7AFFFFFF},
-                new float[]{0f, 0.34f, 0.70f, 1f},
+                -r * 0.75f, -r * 0.88f, r * 0.75f, r * 0.88f,
+                new int[]{0xD8FFFFFF, 0x48E8F7FF, 0x18FFFFFF, 0x64FFFFFF},
+                new float[]{0f, 0.35f, 0.72f, 1f},
                 Shader.TileMode.CLAMP
         );
         dropRimPaint.setShader(rimGradient);
 
         dropSpecularPaint.setShader(new RadialGradient(
-                0f, 0f, Math.max(1f, r * 0.42f),
-                new int[]{0xCCFFFFFF, 0x52FFFFFF, 0x00FFFFFF},
-                new float[]{0f, 0.52f, 1f},
+                0f, 0f, Math.max(1f, r * 0.38f),
+                new int[]{0xB8FFFFFF, 0x44FFFFFF, 0x00FFFFFF},
+                new float[]{0f, 0.50f, 1f},
                 Shader.TileMode.CLAMP
         ));
         dropBouncePaint.setShader(new RadialGradient(
-                0f, 0f, Math.max(1f, r * 0.34f),
-                new int[]{0x66FFFFFF, 0x00FFFFFF},
+                0f, 0f, Math.max(1f, r * 0.30f),
+                new int[]{0x4CFFFFFF, 0x00FFFFFF},
                 new float[]{0f, 1f},
-                Shader.TileMode.CLAMP
-        ));
-        dropShadePaint.setShader(new LinearGradient(
-                -r * 0.35f, -r * 0.55f, r * 0.45f, r * 0.95f,
-                new int[]{0x00000000, 0x00000000, 0x24000000},
-                new float[]{0f, 0.58f, 1f},
                 Shader.TileMode.CLAMP
         ));
     }
@@ -427,10 +420,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
     }
 
-    /**
-     * One orbiting liquid-crystal gift drop (combines Telegram Android Gift data
-     * with official Telegram-iOS ProfileOrbitSatellite physics state).
-     */
     public final class Gift {
 
         public final long id;
@@ -438,12 +427,14 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         public final long documentId;
         public final int color;
         public final int edgeColor;
+        public final int glassColor;
+        public final int glassRimColor;
         public final String slug;
         private StarsReactionsSheet.Particles particles;
 
         public int position = -1;
 
-        // ---- Official Telegram-iOS ProfileOrbitSatellite state (logical dp) ----
+        // ---- Orbital physics state (logical dp) ----
         int index;
         int ringIndex;
         OrbitRing ring;
@@ -461,7 +452,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         boolean hasLastPos = false;
         float squashX, squashY;
         float posX, posY, posZ;
-        float radiusDp = 26f;
+        float radiusDp = 15f;
         boolean held = false;
         boolean launched = false;
         double presence = 0.0;
@@ -472,7 +463,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         // ---- Screen-space render snapshot (px) ----
         public float drawX, drawY, drawRadiusPx, drawAlpha, drawZ;
         public float drawPullX, drawPullY, drawSquashX, drawSquashY;
-        public float drawGrow, drawDim;
+        public float drawGrow;
         public boolean drawVisible;
 
         public Gift(TL_stars.TL_starGiftUnique gift) {
@@ -482,6 +473,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             final TL_stars.starGiftAttributeBackdrop backdrop = findAttribute(gift.attributes, TL_stars.starGiftAttributeBackdrop.class);
             color = backdrop != null ? (backdrop.center_color | 0xFF000000) : 0xFF64B5F6;
             edgeColor = backdrop != null ? (backdrop.edge_color | 0xFF000000) : color;
+            glassColor = brightenGlassTint(color, 0.45f, 0.90f);
+            glassRimColor = brightenGlassTint(edgeColor, 0.55f, 0.84f);
             slug = gift.slug;
             flowPhase = ((id ^ (id >>> 17)) & 0xFFFF) * 0.0013;
             initParticles();
@@ -493,14 +486,16 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             documentId = status.document_id;
             color = status.center_color | 0xFF000000;
             edgeColor = status.edge_color != 0 ? (status.edge_color | 0xFF000000) : color;
+            glassColor = brightenGlassTint(color, 0.45f, 0.90f);
+            glassRimColor = brightenGlassTint(edgeColor, 0.55f, 0.84f);
             slug = status.slug;
             flowPhase = ((id ^ (id >>> 17)) & 0xFFFF) * 0.0013;
             initParticles();
         }
 
         private void initParticles() {
-            particles = new StarsReactionsSheet.Particles(StarsReactionsSheet.Particles.TYPE_RADIAL, 6);
-            final float gsz = dp(44);
+            particles = new StarsReactionsSheet.Particles(StarsReactionsSheet.Particles.TYPE_RADIAL, 5);
+            final float gsz = dp(34);
             particles.bounds.set(-gsz / 2.0f, -gsz / 2.0f, gsz / 2.0f, gsz / 2.0f);
         }
 
@@ -529,7 +524,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             particles = b.particles;
             position = b.position;
 
-            // Preserve live orbit physics across list updates
             index = b.index;
             ringIndex = b.ringIndex;
             ring = b.ring;
@@ -568,9 +562,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
 
         /**
-         * Renders the liquid crystal drop using Telegram-iOS ProfileGiftDrop.metal geometry:
-         * organic breathing wobble + liquid pull stretch + neighbor knock dent +
-         * tinted liquid smoke + floating swaying NFT + top-left specular glass front.
+         * Renders a crystal-clear luminous pastel glass soap bubble:
+         * - Perfectly circular sphere at rest (zero lumpy edges!)
+         * - Smooth 64-step liquid-jelly deformation ONLY during drag/fling/collision
+         * - Vivid centered NFT sticker + crisp delicate top-left glass specular crescent.
          */
         public void draw(Canvas canvas) {
             if (!drawVisible || drawAlpha <= 0.005f || drawRadiusPx < 1.5f) return;
@@ -578,159 +573,156 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             final float r = drawRadiusPx;
             final float alpha = drawAlpha;
             final float t = (float) (clockSeconds + flowPhase);
-            final float flow = t * 0.85f;
-            final float wobble = 0.58f + 0.34f * drawGrow;
 
-            // 1. Build organic liquid drop outline (ProfileGiftDrop.metal: edge + pull + squash)
             final float pullLen = (float) Math.hypot(drawPullX, drawPullY);
-            final float wayX = pullLen > 0.5f ? drawPullX / pullLen : 1f;
-            final float wayY = pullLen > 0.5f ? drawPullY / pullLen : 0f;
-            final float sideX = -wayY;
-            final float sideY = wayX;
-            final float stretch = Math.min(pullLen / Math.max(r, 1f), 0.75f);
-            final float alongScale = 1.0f + 0.44f * stretch;
-            final float acrossScale = 1.0f / (1.0f + 0.20f * stretch);
-            final float pullShiftX = drawPullX * 0.45f;
-            final float pullShiftY = drawPullY * 0.45f;
-
+            final float stretch = Math.min(pullLen / Math.max(r, 1f), 0.55f);
             final float dentLen = (float) Math.hypot(drawSquashX, drawSquashY);
-            final float dentDirX = dentLen > 0.002f ? drawSquashX / dentLen : 0f;
-            final float dentDirY = dentLen > 0.002f ? drawSquashY / dentLen : 0f;
+            final float pullShiftX = drawPullX * 0.36f;
+            final float pullShiftY = drawPullY * 0.36f;
 
-            dropPath.rewind();
-            for (int k = 0; k < DROP_PATH_STEPS; k++) {
-                final float a = (float) (k * TWO_PI / DROP_PATH_STEPS);
-                final float ca = (float) Math.cos(a);
-                final float sa = (float) Math.sin(a);
+            // Use perfectly round anti-aliased sphere at rest; liquid jelly path when pulled/dented
+            final boolean useOrganicPath = stretch > 0.025f || dentLen > 0.006f || drawGrow > 0.08f;
+            if (useOrganicPath) {
+                final float wayX = pullLen > 0.5f ? drawPullX / pullLen : 1f;
+                final float wayY = pullLen > 0.5f ? drawPullY / pullLen : 0f;
+                final float sideX = -wayY;
+                final float sideY = wayX;
+                final float alongScale = 1.0f + 0.34f * stretch;
+                final float acrossScale = 1.0f / (1.0f + 0.16f * stretch);
+                final float dentDirX = dentLen > 0.002f ? drawSquashX / dentLen : 0f;
+                final float dentDirY = dentLen > 0.002f ? drawSquashY / dentLen : 0f;
+                final float flow = t * 1.05f;
+                final float wobble = 0.014f * drawGrow + 0.018f * stretch;
 
-                // Breathing liquid edge (exact ProfileGiftDrop.metal harmonics)
-                final float edgeK = 1.0f + wobble * (
-                        0.048f * (float) Math.sin(2.0f * a + 0.90f * flow)
-                      + 0.030f * (float) Math.sin(3.0f * a - 1.30f * flow + 1.0f)
-                      + 0.008f * (float) Math.sin(4.0f * a + 1.70f * flow + 2.0f)
-                );
-                float pr = r * edgeK;
+                dropPath.rewind();
+                for (int k = 0; k < DROP_PATH_STEPS; k++) {
+                    final float a = (float) (k * TWO_PI / DROP_PATH_STEPS);
+                    final float ca = (float) Math.cos(a);
+                    final float sa = (float) Math.sin(a);
 
-                // Neighbor collision dent (squash)
-                if (dentLen > 0.002f) {
-                    float dotDent = ca * dentDirX + sa * dentDirY;
-                    if (dotDent > 0.2f) {
-                        float u = Utilities.clamp01((dotDent - 0.2f) / 0.8f);
-                        float smooth = u * u * (3f - 2f * u);
-                        pr *= (1.0f - dentLen * 0.48f * smooth);
+                    final float edgeK = 1.0f + wobble * (
+                            (float) Math.sin(2.0f * a + 0.90f * flow)
+                          + 0.55f * (float) Math.sin(3.0f * a - 1.25f * flow + 1.0f)
+                    );
+                    float pr = r * edgeK;
+
+                    if (dentLen > 0.002f) {
+                        float dotDent = ca * dentDirX + sa * dentDirY;
+                        if (dotDent > 0.2f) {
+                            float u = Utilities.clamp01((dotDent - 0.2f) / 0.8f);
+                            float smooth = u * u * (3f - 2f * u);
+                            pr *= (1.0f - dentLen * 0.42f * smooth);
+                        }
+                        pr *= (1.0f + dentLen * 0.10f);
                     }
-                    pr *= (1.0f + dentLen * 0.14f);
-                }
 
-                // Liquid pull stretch along motion vector
-                float lx = ca * pr;
-                float ly = sa * pr;
-                if (stretch > 0.005f) {
-                    float projAlong = lx * wayX + ly * wayY;
-                    float projSide = lx * sideX + ly * sideY;
-                    float uScaled = projAlong * alongScale;
-                    float vScaled = projSide * acrossScale;
-                    lx = uScaled * wayX + vScaled * sideX + pullShiftX * 0.35f;
-                    ly = uScaled * wayY + vScaled * sideY + pullShiftY * 0.35f;
-                }
+                    float lx = ca * pr;
+                    float ly = sa * pr;
+                    if (stretch > 0.01f) {
+                        float projAlong = lx * wayX + ly * wayY;
+                        float projSide = lx * sideX + ly * sideY;
+                        float uScaled = projAlong * alongScale;
+                        float vScaled = projSide * acrossScale;
+                        lx = uScaled * wayX + vScaled * sideX + pullShiftX * 0.30f;
+                        ly = uScaled * wayY + vScaled * sideY + pullShiftY * 0.30f;
+                    }
 
-                if (k == 0) {
-                    dropPath.moveTo(lx, ly);
-                } else {
-                    dropPath.lineTo(lx, ly);
+                    if (k == 0) {
+                        dropPath.moveTo(lx, ly);
+                    } else {
+                        dropPath.lineTo(lx, ly);
+                    }
                 }
+                dropPath.close();
             }
-            dropPath.close();
 
             canvas.save();
             canvas.translate(drawX, drawY);
 
-            // 2. Crisp subtle colored outer halo (ProfileGiftDrop.metal: haloWidth ~18% of r)
+            // 1. Soft tight luminous outer glow halo
             if (gradientPaint != null && gradient != null) {
-                float haloScale = (r * 1.20f) / dp(26f);
+                float haloR = r * 1.18f;
+                float haloScale = haloR / dp(18f);
                 gradientMatrix.setScale(haloScale, haloScale);
                 gradient.setLocalMatrix(gradientMatrix);
-                gradientPaint.setAlpha((int) (0xFF * alpha * (0.38f + 0.22f * drawGrow)));
-                canvas.drawCircle(pullShiftX * 0.22f, pullShiftY * 0.22f, r * 1.20f, gradientPaint);
+                gradientPaint.setAlpha((int) (0xFF * alpha * (0.36f + 0.20f * drawGrow)));
+                canvas.drawCircle(pullShiftX * 0.18f, pullShiftY * 0.18f, haloR, gradientPaint);
             }
 
-            // 3. Translucent tinted liquid crystal body (clipped to organic drop path)
+            // 2. Translucent luminous pastel glass body
             canvas.save();
-            canvas.clipPath(dropPath);
-
+            if (useOrganicPath) {
+                canvas.clipPath(dropPath);
+            }
             if (bubblePaint != null && bubbleGradient != null) {
-                float bodyScale = r / dp(26f);
+                float bodyScale = r / dp(18f);
                 gradientMatrix.setScale(bodyScale, bodyScale);
-                gradientMatrix.postTranslate(pullShiftX * 0.25f, pullShiftY * 0.25f);
+                gradientMatrix.postTranslate(pullShiftX * 0.20f, pullShiftY * 0.20f);
                 bubbleGradient.setLocalMatrix(gradientMatrix);
                 bubblePaint.setAlpha((int) (0xFF * alpha));
-                canvas.drawPath(dropPath, bubblePaint);
+                if (useOrganicPath) {
+                    canvas.drawPath(dropPath, bubblePaint);
+                } else {
+                    canvas.drawCircle(0f, 0f, r, bubblePaint);
+                }
             }
 
-            // Subtle depth shade when behind the avatar
-            if (drawDim > 0.01f) {
-                dropDimPaint.setColor(Theme.multAlpha(0xFF000000, drawDim * alpha));
-                canvas.drawPath(dropPath, dropDimPaint);
-            }
-
-            // 4. Snow-globe sparkles behind the gift
+            // 3. Delicate twinkling sparkles inside the crystal bubble
             if (particles != null) {
                 canvas.save();
-                float pScale = r / dp(26f);
+                float pScale = r / dp(18f);
                 canvas.scale(pScale, pScale);
                 particles.process();
-                particles.draw(canvas, Color.WHITE, alpha * 0.65f);
+                particles.draw(canvas, Color.WHITE, alpha * 0.55f);
                 canvas.restore();
             }
 
-            // 5. Floating NFT sticker inside the liquid (ProfileGiftDropView.swift:243-249)
+            // 4. Crisp vivid NFT collectible gently floating inside
             if (emojiDrawable != null) {
-                final float shown = r * 1.24f * (1.0f + 0.12f * drawGrow);
-                final float swayDeg = 5.0f * (float) Math.sin(t * 0.50f);
-                final float driftX = r * 0.06f * (float) Math.sin(t * 0.43f);
-                final float driftY = r * (0.05f * (float) Math.sin(t * 0.61f + 1.0f) + 0.025f * (float) Math.sin(t * 1.1f));
+                final float shown = r * 1.28f * (1.0f + 0.08f * drawGrow);
+                final float swayDeg = 4.0f * (float) Math.sin(t * 0.50f);
+                final float driftX = r * 0.04f * (float) Math.sin(t * 0.43f);
+                final float driftY = r * 0.04f * (float) Math.sin(t * 0.61f + 1.0f);
 
                 canvas.save();
-                canvas.translate(pullShiftX + driftX, pullShiftY + driftY);
+                canvas.translate(pullShiftX * 0.8f + driftX, pullShiftY * 0.8f + driftY);
                 canvas.rotate(swayDeg);
                 final int halfSz = Math.max(1, (int) (shown * 0.5f));
                 emojiDrawable.setBounds(-halfSz, -halfSz, halfSz, halfSz);
-                emojiDrawable.setAlpha((int) (0xFF * alpha * (1.0f - drawDim * 0.45f)));
+                emojiDrawable.setAlpha((int) (0xFF * alpha));
                 emojiDrawable.draw(canvas);
                 canvas.restore();
             }
 
-            // 6. Glass front reflections over the gift (ProfileGiftDrop.metal:288-310)
+            // 5. Delicate glass specular crescent (top-left) & subtle bottom-right caustic
             ensureDropHighlightShaders(r);
 
-            // Lower sphere inner shade
-            dropShadePaint.setAlpha((int) (0xFF * alpha));
-            canvas.drawPath(dropPath, dropShadePaint);
-
-            // Top-left glossy oval specular highlight (-0.42, -0.52) rotated -36°
             canvas.save();
-            canvas.translate(-r * 0.36f + pullShiftX * 0.2f, -r * 0.44f + pullShiftY * 0.2f);
+            canvas.translate(-r * 0.33f + pullShiftX * 0.16f, -r * 0.39f + pullShiftY * 0.16f);
             canvas.rotate(-36f);
-            dropSpecularPaint.setAlpha((int) (0xFF * alpha * (1.0f - 0.28f * drawGrow)));
-            ovalScratch.set(-r * 0.40f, -r * 0.19f, r * 0.40f, r * 0.19f);
+            dropSpecularPaint.setAlpha((int) (0xFF * alpha * (0.95f - 0.20f * drawGrow)));
+            ovalScratch.set(-r * 0.34f, -r * 0.15f, r * 0.34f, r * 0.15f);
             canvas.drawOval(ovalScratch, dropSpecularPaint);
             canvas.restore();
 
-            // Bottom-right soft bounce caustic (+0.40, +0.48)
             canvas.save();
-            canvas.translate(r * 0.36f + pullShiftX * 0.2f, r * 0.42f + pullShiftY * 0.2f);
+            canvas.translate(r * 0.34f + pullShiftX * 0.16f, r * 0.38f + pullShiftY * 0.16f);
             canvas.rotate(-36f);
-            dropBouncePaint.setAlpha((int) (0xFF * alpha));
-            ovalScratch.set(-r * 0.25f, -r * 0.12f, r * 0.25f, r * 0.12f);
+            dropBouncePaint.setAlpha((int) (0xFF * alpha * 0.85f));
+            ovalScratch.set(-r * 0.22f, -r * 0.10f, r * 0.22f, r * 0.10f);
             canvas.drawOval(ovalScratch, dropBouncePaint);
             canvas.restore();
 
-            canvas.restore(); // unclip dropPath
+            canvas.restore(); // unclip
 
-            // 7. Crisp thin glass rim stroke lit from top-left
-            dropRimPaint.setStrokeWidth(Utilities.clamp(r * 0.055f, dpf2(1.2f), dpf2(2.1f)));
-            dropRimPaint.setAlpha((int) (0xFF * alpha * (1.0f - 0.25f * drawGrow)));
-            canvas.drawPath(dropPath, dropRimPaint);
+            // 6. Ultra-clean thin glass rim stroke
+            dropRimPaint.setStrokeWidth(Utilities.clamp(r * 0.055f, dpf2(1.0f), dpf2(1.65f)));
+            dropRimPaint.setAlpha((int) (0xFF * alpha * 0.88f));
+            if (useOrganicPath) {
+                canvas.drawPath(dropPath, dropRimPaint);
+            } else {
+                canvas.drawCircle(0f, 0f, r - dpf2(0.55f), dropRimPaint);
+            }
 
             canvas.restore();
         }
@@ -791,7 +783,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
         }
 
-        final float baseOrbR = dp(26f);
+        final float baseOrbR = dp(18f);
         for (int i = 0; i < gifts.size(); i++) {
             final Gift g = gifts.get(i);
             Gift oldGift = null;
@@ -810,27 +802,27 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             } else {
                 g.gradient = new RadialGradient(
                         0, 0, baseOrbR,
-                        new int[]{Theme.multAlpha(g.color, 0.56f), Theme.multAlpha(g.color, 0.0f)},
-                        new float[]{0.35f, 1.0f},
+                        new int[]{Theme.multAlpha(g.glassColor, 0.58f), Theme.multAlpha(g.glassColor, 0.0f)},
+                        new float[]{0.55f, 1.0f},
                         Shader.TileMode.CLAMP
                 );
                 g.gradientPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
                 g.gradientPaint.setShader(g.gradient);
 
-                // Crystal-clear liquid glass haze: transparent center -> luminous pastel rim
-                final int lightCenter = Color.argb(
-                        34,
-                        Math.min(255, (Color.red(g.color) + 255) / 2),
-                        Math.min(255, (Color.green(g.color) + 255) / 2),
-                        Math.min(255, (Color.blue(g.color) + 255) / 2)
+                // Luminous pastel crystal soap-bubble fill (zero muddy dark shadows!)
+                final int pastelCore = Color.argb(
+                        38,
+                        Math.min(255, (Color.red(g.glassColor) + 255) / 2),
+                        Math.min(255, (Color.green(g.glassColor) + 255) / 2),
+                        Math.min(255, (Color.blue(g.glassColor) + 255) / 2)
                 );
                 g.bubbleGradient = new RadialGradient(
-                        -baseOrbR * 0.16f, -baseOrbR * 0.18f, baseOrbR * 1.12f,
+                        -baseOrbR * 0.18f, -baseOrbR * 0.20f, baseOrbR * 1.15f,
                         new int[]{
-                                lightCenter,
-                                Theme.multAlpha(g.color, 0.24f),
-                                Theme.multAlpha(g.edgeColor, 0.58f),
-                                Theme.multAlpha(g.color, 0.78f)
+                                pastelCore,
+                                Theme.multAlpha(g.glassColor, 0.26f),
+                                Theme.multAlpha(g.glassRimColor, 0.56f),
+                                Theme.multAlpha(g.glassColor, 0.78f)
                         },
                         new float[]{0.0f, 0.54f, 0.85f, 1.0f},
                         Shader.TileMode.CLAMP
@@ -851,7 +843,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
         }
 
-        // Seat newly added gifts on official Telegram-iOS rings ([1, 0, 2], 120° apart, partners opposite +PI)
+        // Seat newly added gifts cleanly on 3 tilted rings ([1, 0, 2], 120° apart, partners opposite +PI)
         double baseAngle = 0.6;
         for (int i = 0; i < gifts.size(); i++) {
             Gift g = gifts.get(i);
@@ -924,9 +916,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final TimeInterpolator giftCollapseXInterpolator = new DecelerateInterpolator();
     private final TimeInterpolator giftCollapseYInterpolator = new LinearInterpolator();
 
-    /**
-     * Computes equal-spacing angular lag for every gift (exact ProfileOrbit.formation()).
-     */
     private void computeFormationLag() {
         formationLag.clear();
         final int n = gifts.size();
@@ -950,26 +939,19 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
     }
 
-    /**
-     * Exact ProfileOrbit.push(): half of tangential knock goes into ring speed, rest into offset velocity.
-     */
     private void pushGift(Gift s, float fx, float fy, double dt) {
         s.ring.tangent(s.angle, lastCenterXdp, lastCenterYdp, lastRingScale, tmpXY, tmpXYZ, tmpXYZ2);
         float len = (float) Math.max(Math.hypot(tmpXY[0], tmpXY[1]), 1.0);
         float tx = tmpXY[0] / len;
         float ty = tmpXY[1] / len;
         float along = fx * tx + fy * ty;
-        s.speed += (along / len * 0.5) * dt;
-        float acrossX = fx - tx * along * 0.5f;
-        float acrossY = fy - ty * along * 0.5f;
+        s.speed += (along / len * 0.45) * dt;
+        float acrossX = fx - tx * along * 0.45f;
+        float acrossY = fy - ty * along * 0.45f;
         s.offsetVelX += (float) (acrossX * dt);
         s.offsetVelY += (float) (acrossY * dt);
     }
 
-    /**
-     * Exact ProfileOrbit.strike(dt): thrown drops knock neighbors at similar depth
-     * with damped spring + dent squash, and deflect around the avatar body.
-     */
     private void strikeCollisions(double dt) {
         if (dt <= 0.0) return;
         scratchDents.clear();
@@ -1003,12 +985,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 float relX = b.offsetVelX - a.offsetVelX;
                 float relY = b.offsetVelY - a.offsetVelY;
                 float closing = relX * nx + relY * ny;
-                float force = (135.0f * overlap - 26.0f * Math.min(closing, 0f)) * depth;
+                float force = (120.0f * overlap - 24.0f * Math.min(closing, 0f)) * depth;
 
                 pushGift(a, nx * -force * 0.5f, ny * -force * 0.5f, dt);
                 pushGift(b, nx * force * 0.5f, ny * force * 0.5f, dt);
 
-                float dent = Math.min(overlap / Math.max(Math.min(a.radiusDp, b.radiusDp), 1f), 0.30f);
+                float dent = Math.min(overlap / Math.max(Math.min(a.radiusDp, b.radiusDp), 1f), 0.28f);
                 float[] da = scratchDents.get(a);
                 if (da == null) {
                     da = new float[2];
@@ -1026,17 +1008,16 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 db[1] -= ny * dent;
             }
 
-            // Deflect thrown drops around the avatar circle
             if (Math.abs(a.posZ) < lastAvatarRadiusDp) {
                 float dx = a.posX - lastCenterXdp;
                 float dy = a.posY - lastCenterYdp;
                 float dist = Math.max((float) Math.hypot(dx, dy), 0.01f);
-                float overlap = lastAvatarRadiusDp + a.radiusDp * 0.7f - dist;
+                float overlap = lastAvatarRadiusDp + a.radiusDp * 0.65f - dist;
                 if (overlap > 0f) {
                     float nx = dx / dist;
                     float ny = dy / dist;
                     float closing = a.offsetVelX * nx + a.offsetVelY * ny;
-                    float force = 150.0f * overlap - 28.0f * Math.min(closing, 0f);
+                    float force = 135.0f * overlap - 26.0f * Math.min(closing, 0f);
                     pushGift(a, nx * force, ny * force, dt);
                 }
             }
@@ -1084,13 +1065,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         lastAvatarCyPx = acy;
         lastAvatarRadiusPx = aw * 0.5f;
 
-        final float expandScale = maxExpandY > 0f ? Utilities.clamp(expandY / maxExpandY, 0.45f, 1.08f) : 1f;
+        final float expandScale = maxExpandY > 0f ? Utilities.clamp(expandY / maxExpandY, 0.45f, 1.0f) : 1f;
         final float closedAlpha = Utilities.clamp01((expandY - (AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight())) / dp(50));
 
-        // Scale the 3 official rings smoothly to current screen width (402pt iOS baseline) & expand
         final float widthDp = getWidth() / density;
         final float heightDp = Math.max(expandY, getHeight()) / density;
-        final float widthFit = Utilities.clamp(widthDp / 402.0f, 0.80f, 1.08f);
+        final float widthFit = Utilities.clamp(widthDp / 396.0f, 0.82f, 1.04f);
         lastRingScale = widthFit * expandScale;
         lastCenterXdp = acx / density;
         lastCenterYdp = acy / density;
@@ -1100,12 +1080,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         lastBoundsMinYdp = (AndroidUtilities.statusBarHeight / density) + 8f;
         lastBoundsMaxYdp = Math.max(lastBoundsMinYdp + 140f, Math.min(heightDp - 14f, lastCenterYdp + 145f));
 
-        final float maxOrbitPx = 148f * lastRingScale * density + dp(24);
+        final float maxOrbitPx = 150f * lastRingScale * density + dp(22);
         carouselZone.set(
                 acx - maxOrbitPx,
-                acy - dp(74),
+                acy - dp(72),
                 acx + maxOrbitPx,
-                acy + dp(84)
+                acy + dp(80)
         );
 
         final int count = gifts.size();
@@ -1114,7 +1094,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             return;
         }
 
-        // Smooth crowd scale (ProfileOrbit.step)
         double targetCrowd = crowdScale(count);
         crowdFactor += (targetCrowd - crowdFactor) * (1.0 - Math.exp(-dt / 0.4));
         computeFormationLag();
@@ -1126,21 +1105,21 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             final Gift s = gifts.get(i);
             s.held = (touchMode == TOUCH_HOLD && s == heldGift);
 
-            // 1. Orbital angle & formation speed
+            // 1. Serene orbital angle & self-correcting equal spacing
             if (!s.held) {
                 if (!isSpinning) {
                     Double lagObj = formationLag.get(s);
                     double lag = lagObj != null ? lagObj : 0.0;
-                    double correction = Utilities.clamp(-0.6 * lag, -0.55, 0.55);
+                    double correction = Utilities.clamp(-0.55 * lag, -0.45, 0.45);
                     double targetSpeed = CRUISE_SPEED * orbitDirection * (1.0 + correction);
-                    s.speed += (targetSpeed - s.speed) * (1.0 - Math.exp(-dt / 0.75));
+                    s.speed += (targetSpeed - s.speed) * (1.0 - Math.exp(-dt / 0.70));
                 }
                 s.speed = Utilities.clamp(s.speed, -MAX_SPEED, MAX_SPEED);
                 s.angle += s.speed * dt;
             }
 
-            // 2. Jelly grow spring (held -> 1.0, rest -> 0.0) & arrival presence spring
-            s.growVel += (200.0 * ((s.held ? 1.0 : 0.0) - s.grow) - 15.0 * s.growVel) * dt;
+            // 2. Smooth grow spring (held -> 1.0, rest -> 0.0) & arrival spring
+            s.growVel += (190.0 * ((s.held ? 1.0 : 0.0) - s.grow) - 16.5 * s.growVel) * dt;
             s.grow += s.growVel * dt;
 
             s.presenceVel += (PRESENCE_STIFFNESS * (1.0 - s.presence) - PRESENCE_DAMPING * s.presenceVel) * dt;
@@ -1148,7 +1127,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
             final float lift = (float) Utilities.clamp(s.grow, 0.0, 1.0);
 
-            // 3. Home orbital position & held tether / spring-back offset
+            // 3. Home 3D ring position & direct under-finger tether when held
             s.ring.point(s.angle, lastCenterXdp, lastCenterYdp, lastRingScale, tmpXYZ);
             final float homeX = tmpXYZ[0];
             final float homeY = tmpXYZ[1];
@@ -1157,8 +1136,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             float targetOffX = 0f, targetOffY = 0f, targetOffZ = 0f;
             if (s.held) {
                 tether(translationXdp, translationYdp, tmpTether);
-                float rawX = homeX + tmpTether[0] - 24.0f * lift;
-                float rawY = homeY + tmpTether[1] - 36.0f * lift;
+                float rawX = homeX + tmpTether[0];
+                float rawY = homeY + tmpTether[1];
                 float margin = s.radiusDp * 0.45f;
                 float clampedX = softenAxis(rawX, lastBoundsMinXdp + margin, lastBoundsMaxXdp - margin);
                 float clampedY = softenAxis(rawY, lastBoundsMinYdp + margin, lastBoundsMaxYdp - margin);
@@ -1167,8 +1146,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 targetOffZ = Math.max(0f, 40.0f - homeZ);
             }
 
-            final float kOff = s.held ? 260.0f : 90.0f;
-            final float cOff = s.held ? 26.0f : 9.0f;
+            final float kOff = s.held ? 240.0f : 85.0f;
+            final float cOff = s.held ? 26.0f : 10.5f;
             s.offsetVelX += ((targetOffX - s.offsetX) * kOff - s.offsetVelX * cOff) * cdt;
             s.offsetVelY += ((targetOffY - s.offsetY) * kOff - s.offsetVelY * cOff) * cdt;
             s.offsetVelZ += ((targetOffZ - s.offsetZ) * kOff - s.offsetVelZ * cOff) * cdt;
@@ -1183,23 +1162,21 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             if (s.launched) {
                 float offLen = (float) Math.sqrt(s.offsetX * s.offsetX + s.offsetY * s.offsetY + s.offsetZ * s.offsetZ);
                 float velLen = (float) Math.sqrt(s.offsetVelX * s.offsetVelX + s.offsetVelY * s.offsetVelY + s.offsetVelZ * s.offsetVelZ);
-                if (offLen < 3.0f && velLen < 30.0f) {
+                if (offLen < 3.0f && velLen < 25.0f) {
                     s.launched = false;
                 }
             }
 
-            // 4. Perspective radius (ProfileOrbit.swift:580-583)
+            // 4. Petite jewel size at rest (~13-19dp radius), smooth ~35dp radius bloom when held
             float ringRad = Math.max(1f, s.ring.radiusDp * lastRingScale);
             float depthNorm = Utilities.clamp(homeZ / ringRad, -1.0f, 1.0f);
-            float perspective = 1.0f + 0.24f * depthNorm * (1.0f - lift);
+            float perspective = 1.0f + 0.16f * depthNorm * (1.0f - lift);
             float baseSize = s.ring.sizeDp * lastRingScale * (float) crowdFactor;
-            s.radiusDp = baseSize * (1.0f + 1.35f * lift) * perspective * (float) Math.max(s.presence, 0.0);
+            s.radiusDp = baseSize * (1.0f + 1.12f * lift) * perspective * (float) Math.max(s.presence, 0.0);
         }
 
-        // 5. Elastic knock collisions between launched drops & avatar
         strikeCollisions(dt);
 
-        // 6. Compute liquid lag pull, tap pop bounce & final screen coordinates
         drawOrder.clear();
         for (int i = 0; i < count; i++) {
             final Gift s = gifts.get(i);
@@ -1215,23 +1192,21 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             s.lastPosY = s.posY;
             s.hasLastPos = true;
 
-            // Liquid lag behind velocity + elastic tension toward home ring when held
-            float lagX = -s.screenVelX * 0.03f;
-            float lagY = -s.screenVelY * 0.03f;
+            float lagX = -s.screenVelX * 0.024f;
+            float lagY = -s.screenVelY * 0.024f;
             if (s.held) {
                 float away = (float) Math.hypot(s.offsetX, s.offsetY);
                 if (away > 1.0f) {
-                    float tension = Math.min(away / 220.0f, 1.0f) * s.radiusDp * 0.40f;
+                    float tension = Math.min(away / 220.0f, 1.0f) * s.radiusDp * 0.34f;
                     lagX -= (s.offsetX / away) * tension;
                     lagY -= (s.offsetY / away) * tension;
                 }
             }
-            s.pullVelX += (170.0f * (lagX - s.pullX) - 9.0f * s.pullVelX) * cdt;
-            s.pullVelY += (170.0f * (lagY - s.pullY) - 9.0f * s.pullVelY) * cdt;
+            s.pullVelX += (165.0f * (lagX - s.pullX) - 11.0f * s.pullVelX) * cdt;
+            s.pullVelY += (165.0f * (lagY - s.pullY) - 11.0f * s.pullVelY) * cdt;
             s.pullX += s.pullVelX * cdt;
             s.pullY += s.pullVelY * cdt;
 
-            // Tap pop bounce: exp(-6t) * sin(16t)
             double popBounce = 0.0;
             if (s.popStartSec >= 0.0) {
                 double pt = clockSeconds - s.popStartSec;
@@ -1257,7 +1232,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
             float gx = s.posX * density;
             float gy = s.posY * density;
-            float gr = (float) (s.radiusDp * (1.0 + 0.10 * popBounce)) * density;
+            float gr = (float) (s.radiusDp * (1.0 + 0.09 * popBounce)) * density;
 
             if (collapse < 1f) {
                 gx = AndroidUtilities.lerp(realCX, gx, giftCollapseXInterpolator.getInterpolation(collapse));
@@ -1266,7 +1241,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
 
             final float effectiveZ = s.posZ + (s.held ? 500.0f : 0.0f);
-            final float backFade = effectiveZ < 0f ? Utilities.clamp01(1.0f + effectiveZ / 260f) : 1.0f;
+            final float depthFade = effectiveZ < 0f ? Utilities.clamp01(0.76f + effectiveZ / 620f) : 1.0f;
 
             s.drawX = gx;
             s.drawY = gy;
@@ -1275,13 +1250,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             s.drawPullY = s.pullY * density;
             s.drawSquashX = s.squashX;
             s.drawSquashY = s.squashY;
-            s.drawGrow = (float) Utilities.clamp(s.grow, 0.0, 1.2);
+            s.drawGrow = (float) Utilities.clamp(s.grow, 0.0, 1.1);
             s.drawZ = effectiveZ;
-            s.drawDim = effectiveZ < 0f ? 0.20f : 0.0f;
-            s.drawAlpha = baseAlpha * lerp(0.76f, 1.0f, backFade);
+            s.drawAlpha = baseAlpha * depthFade;
             s.drawVisible = s.drawAlpha > 0.005f && gr > 1.5f;
 
-            final float hitR = Math.max(gr * GRAB_REACH, dp(24));
+            final float hitR = Math.max(gr * GRAB_REACH, dp(19));
             s.bounds.set(gx - hitR, gy - hitR, gx + hitR, gy + hitR);
 
             drawOrder.add(s);
@@ -1299,7 +1273,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         canvas.save();
         canvas.clipRect(0, 0, getWidth(), expandY);
 
-        // Pass 1 (behind avatar): gifts on far half of their tilted rings (z < 0)
+        // Pass 1 (behind avatar): far half of rings (z < 0)
         for (int i = 0; i < drawOrder.size(); i++) {
             final Gift gift = drawOrder.get(i);
             if (gift.drawVisible && gift.drawZ < 0f) {
@@ -1317,21 +1291,17 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
     }
 
-    /**
-     * Pass 2 (above avatar, name & header via frontOverlayView):
-     * draws colored avatar rim glints + gifts gliding in front of the avatar (z >= 0) & held gift.
-     */
     public void drawFrontGifts(@NonNull Canvas canvas) {
         if (gifts.isEmpty() || expandProgress >= 1.0f || actionBarProgress >= 1.0f) return;
 
         canvas.save();
         canvas.clipRect(0, 0, getWidth(), Math.max(expandY, getHeight()));
 
-        // Subtle colored rim light cast onto avatar circle by nearby front drops (ProfileGiftDrop.metal avatarRim)
+        // Subtle luminous rim glow on avatar edge when front drops glide nearby
         if (lastAvatarRadiusPx > dp(20)) {
             final float avR = lastAvatarRadiusPx;
             ovalScratch.set(lastAvatarCxPx - avR, lastAvatarCyPx - avR, lastAvatarCxPx + avR, lastAvatarCyPx + avR);
-            avatarRimGlowPaint.setStrokeWidth(dpf2(2.6f));
+            avatarRimGlowPaint.setStrokeWidth(dpf2(2.2f));
             for (int i = 0; i < drawOrder.size(); i++) {
                 final Gift g = drawOrder.get(i);
                 if (!g.drawVisible || g.drawZ < 0f) continue;
@@ -1339,16 +1309,16 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 float dy = g.drawY - lastAvatarCyPx;
                 float dist = (float) Math.hypot(dx, dy);
                 float gap = Math.max(0f, dist - avR - g.drawRadiusPx);
-                float near = (float) Math.exp(-gap / dp(26f)) * g.drawAlpha * 0.52f;
+                float near = (float) Math.exp(-gap / dp(24f)) * g.drawAlpha * 0.45f;
                 if (near > 0.04f) {
                     float deg = (float) Math.toDegrees(Math.atan2(dy, dx));
-                    avatarRimGlowPaint.setColor(Theme.multAlpha(g.color, near));
-                    canvas.drawArc(ovalScratch, deg - 26f, 52f, false, avatarRimGlowPaint);
+                    avatarRimGlowPaint.setColor(Theme.multAlpha(g.glassColor, near));
+                    canvas.drawArc(ovalScratch, deg - 24f, 48f, false, avatarRimGlowPaint);
                 }
             }
         }
 
-        // Front-half drops (z >= 0) & grabbed held drop (z >= 500)
+        // Pass 2 (above avatar & header): near half (z >= 0) & held crystal orb
         for (int i = 0; i < drawOrder.size(); i++) {
             final Gift gift = drawOrder.get(i);
             if (gift.drawVisible && gift.drawZ >= 0f) {
@@ -1368,15 +1338,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         getLocationOnScreen(locationOnScreen);
         final float lx = rawX - locationOnScreen[0];
         final float ly = rawY - locationOnScreen[1];
-        // Yield left edge (16dp) to Android / Telegram swipe-back gesture
         if (lx < dpf2(EDGE_SWIPE_BACK_DP)) return false;
         return carouselZone.contains(lx, ly);
     }
 
-    /**
-     * Exact ProfileOrbit.hit(): nearest by depth within reach radii;
-     * avatar covers drops behind it (never grabs z < 0 when touching inside avatar).
-     */
     public Gift getGiftUnder(float x, float y) {
         if (gifts.isEmpty()) return null;
         final float avDist = (float) Math.hypot(x - lastAvatarCxPx, y - lastAvatarCyPx);
@@ -1423,12 +1388,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
     }
 
-    /**
-     * Official Telegram-iOS ProfileGiftOrbitsGestureRecognizer interception rules:
-     * - Left edge (<16dp): never intercept (swipe-back).
-     * - Touch directly on a gift drop: take IMMEDIATELY on ACTION_DOWN (cancels avatar tap!).
-     * - Touch elsewhere in orbit zone: wait for 8dp move; horizontal -> spin, vertical -> scroll.
-     */
     public boolean shouldParentInterceptTouch(MotionEvent ev) {
         if (!active || gifts.isEmpty() || expandProgress >= 0.5f || actionBarProgress >= 0.5f) {
             return false;
@@ -1470,7 +1429,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                         startSpin(dx);
                         return true;
                     } else {
-                        // Vertical drag -> immediately yield to profile scroll
                         cancelTouch();
                         return false;
                     }
@@ -1586,7 +1544,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
 
             if (touchMode == TOUCH_SPIN) {
-                // Near side follows finger 1:1 (exact ProfileOrbit.drag spin)
                 double ref = Math.max(60.0, REFERENCE_RADIUS_DP * lastRingScale);
                 double turn = (translationXdp - lastTranslationXdp) / ref;
                 for (int i = 0; i < gifts.size(); i++) {
@@ -1617,24 +1574,22 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 s.held = false;
                 boolean tapSized = Math.hypot(translationXdp, translationYdp) < TAP_MAX_DIST_DP && !touchMovedBeyondTap;
 
-                // Return to nearest point on near half of ring without jumping (ProfileOrbit.release)
                 s.angle = s.ring.nearestFront(s.posX, s.posY, lastCenterXdp, lastCenterYdp, lastRingScale, tmpXYZ);
                 s.ring.point(s.angle, lastCenterXdp, lastCenterYdp, lastRingScale, tmpXYZ);
                 s.offsetX = s.posX - tmpXYZ[0];
                 s.offsetY = s.posY - tmpXYZ[1];
                 s.offsetZ = s.posZ - tmpXYZ[2];
 
-                // Project finger velocity onto ring tangent -> ring speed; rest -> launch flight back
                 s.ring.tangent(s.angle, lastCenterXdp, lastCenterYdp, lastRingScale, tmpXY, tmpXYZ, tmpXYZ2);
                 float tanLenSq = Math.max(tmpXY[0] * tmpXY[0] + tmpXY[1] * tmpXY[1], 1.0f);
-                float along = ((vxDp * tmpXY[0] + vyDp * tmpXY[1]) / tanLenSq) * 0.55f;
+                float along = ((vxDp * tmpXY[0] + vyDp * tmpXY[1]) / tanLenSq) * 0.45f;
                 s.speed = Utilities.clamp((double) along, -MAX_SPEED, MAX_SPEED);
 
-                float restX = vxDp - tmpXY[0] * along;
-                float restY = vyDp - tmpXY[1] * along;
+                float restX = (vxDp - tmpXY[0] * along) * 0.65f;
+                float restY = (vyDp - tmpXY[1] * along) * 0.65f;
                 float restSpeed = (float) Math.hypot(restX, restY);
-                if (restSpeed > 1500.0f) {
-                    float scale = 1500.0f / restSpeed;
+                if (restSpeed > 950.0f) {
+                    float scale = 950.0f / restSpeed;
                     restX *= scale;
                     restY *= scale;
                 }
@@ -1663,11 +1618,11 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 return true;
             } else if (touchMode == TOUCH_SPIN) {
                 double ref = Math.max(60.0, REFERENCE_RADIUS_DP * lastRingScale);
-                double spinSpeed = Utilities.clamp((-vxDp / (ref * 2.1)), -MAX_SPEED, MAX_SPEED);
+                double spinSpeed = Utilities.clamp((-vxDp / (ref * 2.4)), -MAX_SPEED, MAX_SPEED);
                 for (int i = 0; i < gifts.size(); i++) {
                     gifts.get(i).speed = spinSpeed;
                 }
-                if (Math.abs(spinSpeed) > 0.25) {
+                if (Math.abs(spinSpeed) > 0.20) {
                     orbitDirection = spinSpeed > 0.0 ? 1.0 : -1.0;
                 }
                 touchMode = TOUCH_NONE;
