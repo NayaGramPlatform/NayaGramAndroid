@@ -3040,6 +3040,22 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 return super.dispatchTouchEvent(ev);
             }
 
+            @Override
+            public boolean onInterceptTouchEvent(MotionEvent ev) {
+                if (giftsView != null && giftsView.onParentInterceptTouchEvent(ev, this, actionBar)) {
+                    return true;
+                }
+                return super.onInterceptTouchEvent(ev);
+            }
+
+            @Override
+            public boolean onTouchEvent(MotionEvent event) {
+                if (giftsView != null && giftsView.onParentTouchEvent(event)) {
+                    return true;
+                }
+                return super.onTouchEvent(event);
+            }
+
             private boolean ignoreLayout;
             private Paint grayPaint = new Paint();
 
@@ -5307,17 +5323,11 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
             @Override
             public boolean onInterceptTouchEvent(MotionEvent ev) {
-                if (giftsView != null && giftsView.shouldParentInterceptTouch(ev)) {
-                    return true;
-                }
                 return (customAvatarProgress == 0 && canvasButton != null && canvasButton.checkTouchEvent(ev)) || super.onInterceptTouchEvent(ev);
             }
 
             @Override
             public boolean onTouchEvent(MotionEvent event) {
-                if (giftsView != null && giftsView.onTouchEvent(event)) {
-                    return true;
-                }
                 return (customAvatarProgress == 0 && canvasButton != null && canvasButton.checkTouchEvent(event)) || super.onTouchEvent(event);
             }
 
