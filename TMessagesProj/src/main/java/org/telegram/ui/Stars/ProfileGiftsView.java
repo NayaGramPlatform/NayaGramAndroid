@@ -16,8 +16,6 @@ import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
-import android.text.TextPaint;
-import android.text.TextUtils;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.VelocityTracker;
@@ -61,8 +59,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
     // ---- Calm, silky Telegram-iOS / Cherrygram orbital constants (logical dp) ----
     private static final double TWO_PI = Math.PI * 2.0;
-    private static final double CRUISE_SPEED = 0.165;         // rad/s (~38s serene Cherrygram/iOS hands-free orbit)
-    private static final double MAX_SPEED = 1.15;             // rad/s (calm silky fling, never rapid)
+    private static final double CRUISE_SPEED = 0.21;          // rad/s (~30s serene Cherrygram/iOS hands-free orbit)
+    private static final double MAX_SPEED = 2.6;              // rad/s (smooth responsive spin, gently settles to cruise)
     private static final float REFERENCE_RADIUS_DP = 138.0f;
     private static final float GRAB_REACH = 1.18f;
     private static final double TAP_DURATION_SEC = 0.50;
@@ -125,37 +123,27 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
     }
 
-    // Exact Telegram-iOS / Cherrygram 3-ring tilted 3D planetary halo (graceful arc above avatar & across name)
+    // Exact Telegram-iOS / Cherrygram 3-ring tilted 3D planetary halo (back ~20dp, side ~28-31dp, front ~34-40dp dia)
     private static final OrbitRing[] RINGS = new OrbitRing[]{
-            new OrbitRing(88.0f,  29.0,  13.0, 16.2f),
-            new OrbitRing(122.0f, 25.5,  -9.5, 14.4f),
-            new OrbitRing(152.0f, 22.0,   6.0, 12.6f)
+            new OrbitRing(88.0f,  29.0,  13.0, 19.5f),
+            new OrbitRing(120.0f, 25.5,  -9.5, 17.5f),
+            new OrbitRing(150.0f, 22.0,   6.0, 15.5f)
     };
     private static final int[] RING_FOR_GIFT = new int[]{1, 0, 2};
 
-    // Exact Telegram-iOS crowd scaling: 1.0 (<=3), 0.92 (4), 0.86 (5), 0.80 (6) -> petite, airy spacing
+    // Exact Telegram-iOS crowd scaling: 1.0 (<=3), 0.92 (4), 0.86 (5), 0.80 (6)
     private static float crowdScale(int count) {
         if (count <= 3) return 1.0f;
         return Math.max(0.58f, 0.92f - 0.06f * (count - 4));
     }
 
-    private static String formatSlugLabel(String slug) {
-        if (TextUtils.isEmpty(slug)) return "";
-        int dash = slug.lastIndexOf('-');
-        String rawName = dash > 0 ? slug.substring(0, dash) : slug;
-        String numPart = (dash > 0 && dash + 1 < slug.length()) ? slug.substring(dash + 1) : "";
-        StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < rawName.length(); i++) {
-            char ch = rawName.charAt(i);
-            if (i > 0 && Character.isUpperCase(ch) && Character.isLowerCase(rawName.charAt(i - 1))) {
-                sb.append(' ');
-            }
-            sb.append(ch);
-        }
-        if (!numPart.isEmpty()) {
-            sb.append(" #").append(numPart);
-        }
-        return sb.toString().trim();
+    // Safe [min, max] clamp (note: Telegram's Utilities.clamp takes (value, MAX, MIN)!)
+    private static float clampRange(float value, float min, float max) {
+        return Math.max(min, Math.min(max, value));
+    }
+
+    private static double clampRange(double value, double min, double max) {
+        return Math.max(min, Math.min(max, value));
     }
 
     /**
@@ -165,8 +153,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private static int brightenGlassTint(int rgb, float minSat, float minVal) {
         float[] hsv = new float[3];
         Color.colorToHSV(rgb | 0xFF000000, hsv);
-        hsv[1] = Utilities.clamp(Math.max(hsv[1] * 1.12f, minSat), 0.35f, 0.84f);
-        hsv[2] = Utilities.clamp(Math.max(hsv[2] * 1.35f, minVal), minVal, 1.0f);
+        hsv[1] = clampRange(Math.max(hsv[1] * 1.12f, minSat), 0.35f, 0.84f);
+        hsv[2] = clampRange(Math.max(hsv[2] * 1.35f, minVal), minVal, 1.0f);
         return Color.HSVToColor(0xFF, hsv);
     }
 
@@ -223,11 +211,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final Paint dropSpecularPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dropBouncePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint avatarRimGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint labelPillBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint labelPillStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final TextPaint labelPillTextPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF ovalScratch = new RectF();
-    private final RectF pillScratch = new RectF();
     private Shader rimGradient;
     private float cachedHighlightRadius = -1f;
 
@@ -281,15 +265,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         dropBouncePaint.setStyle(Paint.Style.FILL);
         avatarRimGlowPaint.setStyle(Paint.Style.STROKE);
         avatarRimGlowPaint.setStrokeCap(Paint.Cap.ROUND);
-
-        labelPillBgPaint.setStyle(Paint.Style.FILL);
-        labelPillBgPaint.setColor(0x96141418);
-        labelPillStrokePaint.setStyle(Paint.Style.STROKE);
-        labelPillStrokePaint.setStrokeWidth(dpf2(0.8f));
-        labelPillStrokePaint.setColor(0x36FFFFFF);
-        labelPillTextPaint.setColor(0xFFFFFFFF);
-        labelPillTextPaint.setTextSize(dp(11.5f));
-        labelPillTextPaint.setTypeface(AndroidUtilities.bold());
     }
 
     private void ensureDropHighlightShaders(float r) {
@@ -465,7 +440,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         public final int glassColor;
         public final int glassRimColor;
         public final String slug;
-        public final String label;
         private StarsReactionsSheet.Particles particles;
 
         public int position = -1;
@@ -512,11 +486,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             glassColor = brightenGlassTint(color, 0.45f, 0.90f);
             glassRimColor = brightenGlassTint(edgeColor, 0.55f, 0.84f);
             slug = gift.slug;
-            if (!TextUtils.isEmpty(gift.title)) {
-                label = gift.num > 0 ? (gift.title + " #" + gift.num) : gift.title;
-            } else {
-                label = formatSlugLabel(gift.slug);
-            }
             flowPhase = ((id ^ (id >>> 17)) & 0xFFFF) * 0.0013;
             initParticles();
         }
@@ -530,7 +499,6 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             glassColor = brightenGlassTint(color, 0.45f, 0.90f);
             glassRimColor = brightenGlassTint(edgeColor, 0.55f, 0.84f);
             slug = status.slug;
-            label = formatSlugLabel(status.slug);
             flowPhase = ((id ^ (id >>> 17)) & 0xFFFF) * 0.0013;
             initParticles();
         }
@@ -758,7 +726,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             canvas.restore(); // unclip
 
             // 6. Razor-thin crystal glass rim stroke
-            dropRimPaint.setStrokeWidth(Utilities.clamp(r * 0.044f, dpf2(0.85f), dpf2(1.30f)));
+            dropRimPaint.setStrokeWidth(clampRange(r * 0.044f, dpf2(0.85f), dpf2(1.30f)));
             dropRimPaint.setAlpha((int) (0xFF * alpha * 0.78f));
             if (useOrganicPath) {
                 canvas.drawPath(dropPath, dropRimPaint);
@@ -1107,12 +1075,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         lastAvatarCyPx = acy;
         lastAvatarRadiusPx = aw * 0.5f;
 
-        final float expandScale = maxExpandY > 0f ? Utilities.clamp(expandY / maxExpandY, 0.45f, 1.0f) : 1f;
+        final float expandScale = maxExpandY > 0f ? clampRange(expandY / maxExpandY, 0.45f, 1.0f) : 1f;
         final float closedAlpha = Utilities.clamp01((expandY - (AndroidUtilities.statusBarHeight + ActionBar.getCurrentActionBarHeight())) / dp(50));
 
         final float widthDp = getWidth() / density;
         final float heightDp = Math.max(expandY, getHeight()) / density;
-        final float widthFit = Utilities.clamp(widthDp / 396.0f, 0.82f, 1.04f);
+        final float widthFit = clampRange(widthDp / 396.0f, 0.82f, 1.04f);
         lastRingScale = widthFit * expandScale;
         lastCenterXdp = acx / density;
         lastCenterYdp = acy / density;
@@ -1152,12 +1120,12 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 if (!isSpinning) {
                     Double lagObj = formationLag.get(s);
                     double lag = lagObj != null ? lagObj : 0.0;
-                    double correction = Utilities.clamp(-0.24 * lag, -0.18, 0.18);
+                    double correction = clampRange(-0.24 * lag, -0.18, 0.18);
                     double targetSpeed = CRUISE_SPEED * orbitDirection * (1.0 + correction);
-                    double decayTau = Math.abs(s.speed) > CRUISE_SPEED * 1.5 ? 0.38 : 0.75;
+                    double decayTau = Math.abs(s.speed) > CRUISE_SPEED * 1.6 ? 0.55 : 0.85;
                     s.speed += (targetSpeed - s.speed) * (1.0 - Math.exp(-dt / decayTau));
                 }
-                s.speed = Utilities.clamp(s.speed, -MAX_SPEED, MAX_SPEED);
+                s.speed = clampRange(s.speed, -MAX_SPEED, MAX_SPEED);
                 s.angle += s.speed * dt;
             }
 
@@ -1168,7 +1136,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             s.presenceVel += (PRESENCE_STIFFNESS * (1.0 - s.presence) - PRESENCE_DAMPING * s.presenceVel) * dt;
             s.presence += s.presenceVel * dt;
 
-            final float lift = (float) Utilities.clamp(s.grow, 0.0, 1.0);
+            final float lift = (float) clampRange(s.grow, 0.0, 1.0);
 
             // 3. Home 3D ring position & direct under-finger tether when held
             s.ring.point(s.angle, lastCenterXdp, lastCenterYdp, lastRingScale, tmpXYZ);
@@ -1212,10 +1180,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
             // 4. True Telegram-iOS / Cherrygram 3D depth scaling (back ~0.70x, front ~1.30x, held ~68dp bloom)
             float ringRad = Math.max(1f, s.ring.radiusDp * lastRingScale);
-            float depthNorm = Utilities.clamp(homeZ / ringRad, -1.0f, 1.0f);
-            float perspective = 1.0f + 0.30f * depthNorm * (1.0f - lift);
+            float depthNorm = clampRange(homeZ / ringRad, -1.0f, 1.0f);
+            float perspective = 1.0f + 0.28f * depthNorm * (1.0f - lift);
             float baseSize = s.ring.sizeDp * lastRingScale * (float) crowdFactor;
-            s.radiusDp = baseSize * (1.0f + 1.65f * lift) * perspective * (float) Math.max(s.presence, 0.0);
+            s.radiusDp = baseSize * (1.0f + 1.40f * lift) * perspective * (float) Math.max(s.presence, 0.0);
         }
 
         strikeCollisions(dt);
@@ -1284,7 +1252,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             }
 
             final float effectiveZ = s.posZ + (s.held ? 500.0f : 0.0f);
-            final float depthFade = effectiveZ < 0f ? Utilities.clamp(0.86f + effectiveZ / 420f, 0.56f, 0.88f) : 1.0f;
+            final float depthFade = effectiveZ < 0f ? clampRange(0.86f + effectiveZ / 420f, 0.56f, 0.88f) : 1.0f;
 
             s.drawX = gx;
             s.drawY = gy;
@@ -1293,7 +1261,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             s.drawPullY = s.pullY * density;
             s.drawSquashX = s.squashX;
             s.drawSquashY = s.squashY;
-            s.drawGrow = (float) Utilities.clamp(s.grow, 0.0, 1.1);
+            s.drawGrow = (float) clampRange(s.grow, 0.0, 1.1);
             s.drawZ = effectiveZ;
             s.drawAlpha = baseAlpha * depthFade;
             s.drawVisible = s.drawAlpha > 0.005f && gr > 1.5f;
@@ -1362,41 +1330,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         }
 
         // Pass 2 (above avatar & header): near half (z >= 0) & held crystal orb
-        Gift labelGift = null;
         for (int i = 0; i < drawOrder.size(); i++) {
             final Gift gift = drawOrder.get(i);
             if (gift.drawVisible && gift.drawZ >= 0f) {
                 gift.draw(canvas);
-                if (gift.drawGrow > 0.12f && !TextUtils.isEmpty(gift.label)) {
-                    labelGift = gift;
-                }
-            }
-        }
-
-        // Cherrygram-style translucent floating gift name pill while holding/inspecting a gift
-        if (labelGift != null) {
-            final float pillAlpha = Utilities.clamp01((labelGift.drawGrow - 0.12f) / 0.45f) * labelGift.drawAlpha;
-            if (pillAlpha > 0.02f) {
-                final String text = labelGift.label;
-                final float textW = labelPillTextPaint.measureText(text);
-                final float padH = dp(10);
-                final float pillH = dp(22);
-                final float pillW = textW + padH * 2f;
-                float cx = Utilities.clamp(labelGift.drawX, pillW * 0.5f + dp(12), Math.max(pillW * 0.5f + dp(12), getWidth() - pillW * 0.5f - dp(12)));
-                float topY = labelGift.drawY + labelGift.drawRadiusPx + dp(7);
-                if (topY + pillH > Math.max(expandY, getHeight()) - dp(8)) {
-                    topY = labelGift.drawY - labelGift.drawRadiusPx - pillH - dp(7);
-                }
-                pillScratch.set(cx - pillW * 0.5f, topY, cx + pillW * 0.5f, topY + pillH);
-                labelPillBgPaint.setAlpha((int) (0x96 * pillAlpha));
-                labelPillStrokePaint.setAlpha((int) (0x36 * pillAlpha));
-                labelPillTextPaint.setAlpha((int) (0xFF * pillAlpha));
-                final float cr = pillH * 0.5f;
-                canvas.drawRoundRect(pillScratch, cr, cr, labelPillBgPaint);
-                canvas.drawRoundRect(pillScratch, cr, cr, labelPillStrokePaint);
-                Paint.FontMetrics fm = labelPillTextPaint.getFontMetrics();
-                float baseline = pillScratch.centerY() - (fm.ascent + fm.descent) * 0.5f;
-                canvas.drawText(text, cx - textW * 0.5f, baseline, labelPillTextPaint);
             }
         }
 
@@ -1657,7 +1594,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 s.ring.tangent(s.angle, lastCenterXdp, lastCenterYdp, lastRingScale, tmpXY, tmpXYZ, tmpXYZ2);
                 float tanLenSq = Math.max(tmpXY[0] * tmpXY[0] + tmpXY[1] * tmpXY[1], 1.0f);
                 float along = ((vxDp * tmpXY[0] + vyDp * tmpXY[1]) / tanLenSq) * 0.18f;
-                s.speed = Utilities.clamp((double) along, -MAX_SPEED, MAX_SPEED);
+                s.speed = clampRange((double) along, -MAX_SPEED, MAX_SPEED);
 
                 float restX = (vxDp - tmpXY[0] * along) * 0.42f;
                 float restY = (vyDp - tmpXY[1] * along) * 0.42f;
@@ -1692,7 +1629,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 return true;
             } else if (touchMode == TOUCH_SPIN) {
                 double ref = Math.max(60.0, REFERENCE_RADIUS_DP * lastRingScale);
-                double spinSpeed = Utilities.clamp((-vxDp / (ref * 4.2)), -MAX_SPEED, MAX_SPEED);
+                double spinSpeed = clampRange((-vxDp / (ref * 4.2)), -MAX_SPEED, MAX_SPEED);
                 for (int i = 0; i < gifts.size(); i++) {
                     gifts.get(i).speed = spinSpeed;
                 }
