@@ -1294,15 +1294,22 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 35 + 16, 0, (isSideMenued ? 64 : 0) + 36, 0));
                 closeButton.setVisibility(GONE);
             } else if (style == STYLE_AUDIO_PLAYER) {
-                playButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.LEFT, 4, 0, 0, 0));
-                titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 58, 0, (isSideMenued ? 64 : 0) + 36, 0));
+                playButton.setLayoutParams(LayoutHelper.createFrame(38, 38, Gravity.TOP | Gravity.LEFT, 5, 6, 0, 0));
+                titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 28, Gravity.LEFT | Gravity.TOP, 67, 15, (isSideMenued ? 64 : 0) + 40, 0));
+                if (closeButton != null) {
+                    closeButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.RIGHT | Gravity.TOP, 0, 7, 4, 0));
+                }
                 createPlaybackSpeedButton();
                 if (playbackSpeedButton != null) {
+                    playbackSpeedButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.RIGHT, 0, 7, 36, 0));
                     playbackSpeedButton.setVisibility(VISIBLE);
                     playbackSpeedButton.setTag(1);
                 }
                 closeButton.setContentDescription(getString(R.string.AccDescrClosePlayer));
             } else {
+                if (closeButton != null) {
+                    closeButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.RIGHT | Gravity.TOP, 0, 0, 4, 0));
+                }
                 playButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.LEFT, 8, 0, 0, 0));
                 titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 35 + 16, 0, (isSideMenued ? 64 : 0) + 36, 0));
                 closeButton.setContentDescription(getString(R.string.AccDescrStopLiveLocation));
@@ -1632,6 +1639,9 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     float micAmplitude;
 
     public int getStyleHeight() {
+        if (currentStyle == STYLE_AUDIO_PLAYER) {
+            return 50;
+        }
         return currentStyle == STYLE_INACTIVE_GROUP_CALL ? 48 : 36;
     }
 
@@ -2658,8 +2668,33 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     private final Paint audioTrackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint audioEqPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint audioPulsePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint audioTimerBgPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint audioTimerBorderPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint audioDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final TextPaint audioTimerPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private LinearGradient audioProgressGrad;
+    private float audioProgressGradLeft = -1f;
+    private float audioProgressGradRight = -1f;
+    private boolean audioProgressGradDark = false;
+    private LinearGradient audioTimerGrad;
+    private float audioTimerGradCx = -1f;
+    private float audioTimerGradHalfW = -1f;
+    private boolean audioTimerGradDark = false;
     private float audioEqSmoothLevel = 0f;
     private long audioLastFrameMs = 0L;
+
+    private static String formatMiniMusicTimer(int totalSeconds) {
+        if (totalSeconds < 0) {
+            totalSeconds = 0;
+        }
+        int hours = totalSeconds / 3600;
+        int minutes = (totalSeconds % 3600) / 60;
+        int seconds = totalSeconds % 60;
+        if (hours > 0) {
+            return String.format(java.util.Locale.US, "%d:%02d:%02d", hours, minutes, seconds);
+        }
+        return String.format(java.util.Locale.US, "%02d:%02d", minutes, seconds);
+    }
 
     public int getCurrentStyle() {
         return currentStyle;
@@ -2700,73 +2735,154 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 final float targetLevel = isPlaying ? 1.0f : 0.0f;
                 audioEqSmoothLevel += (targetLevel - audioEqSmoothLevel) * Math.min(1f, dt * 10f);
 
-                final int accent = getThemedColor(Theme.key_telegram_color);
+                final int bgColor = getThemedColor(Theme.key_inappPlayerBackground);
+                final boolean isDarkBar = ColorUtils.calculateLuminance(bgColor) < 0.5;
+                final int jewelSapphire = isDarkBar ? 0xFF38BDF8 : 0xFF1D4ED8;
+                final int jewelCyan = isDarkBar ? 0xFF22D3EE : 0xFF06B6D4;
+                final int jewelEmerald = isDarkBar ? 0xFF34D399 : 0xFF10B981;
+                final int jewelViolet = isDarkBar ? 0xFFC084FC : 0xFF8B5CF6;
+                final int jewelRose = isDarkBar ? 0xFFF472B6 : 0xFFEC4899;
+
                 final float tSec = (nowMs % 600000L) * 0.001f;
+                final float barW = getMeasuredWidth();
                 final float barH = getMeasuredHeight();
-                final float centerY = barH * 0.5f;
                 final float shiftX = playButton != null ? playButton.getTranslationX() : 0f;
 
-                // 1. Subtle breathing circular accent glow behind play/pause button
+                // 1. Luminous dual-ring Sapphire-Cyan-Emerald breathing halo behind play/pause button
                 if (playButton != null && playButton.getVisibility() == VISIBLE) {
                     final float btnCx = playButton.getX() + playButton.getWidth() * 0.5f;
                     final float btnCy = playButton.getY() + playButton.getHeight() * 0.5f;
-                    audioPulsePaint.setColor(Theme.multAlpha(accent, 0.13f + 0.05f * audioEqSmoothLevel));
-                    canvas.drawCircle(btnCx, btnCy, dpf2(13.5f), audioPulsePaint);
+                    audioPulsePaint.setColor(Theme.multAlpha(jewelCyan, 0.14f + 0.06f * audioEqSmoothLevel));
+                    canvas.drawCircle(btnCx, btnCy, dpf2(15.2f), audioPulsePaint);
                     if (audioEqSmoothLevel > 0.02f) {
-                        final float wave = 0.5f + 0.5f * (float) Math.sin(tSec * 4.2f);
-                        audioPulsePaint.setColor(Theme.multAlpha(accent, (0.14f - 0.09f * wave) * audioEqSmoothLevel));
-                        canvas.drawCircle(btnCx, btnCy, dpf2(13.5f + 4.2f * wave), audioPulsePaint);
+                        final float wave = 0.5f + 0.5f * (float) Math.sin(tSec * 4.4f);
+                        final int haloColor = ColorUtils.blendARGB(jewelCyan, jewelEmerald, wave);
+                        audioPulsePaint.setColor(Theme.multAlpha(haloColor, (0.18f - 0.11f * wave) * audioEqSmoothLevel));
+                        canvas.drawCircle(btnCx, btnCy, dpf2(15.0f + 5.2f * wave), audioPulsePaint);
                     }
                 }
 
-                // 2. Live smooth 4-bar equalizer wave next to play/pause button
-                final float eqStartX = dp(40) + shiftX;
-                final float eqBarW = dpf2(2.4f);
-                final float eqGap = dpf2(2.0f);
-                final float eqMinH = dpf2(3.2f);
-                final float eqMaxH = dpf2(13.5f);
+                // 2. Upgraded 5-bar fluid multi-color jewel equalizer wave aligned with song title
+                final float eqCenterY = dp(29);
+                final float eqStartX = dp(44) + shiftX;
+                final float eqBarW = dpf2(2.6f);
+                final float eqGap = dpf2(1.9f);
+                final float eqMinH = dpf2(3.6f);
+                final float eqMaxH = dpf2(16.5f);
                 final float eqRadius = eqBarW * 0.5f;
-                final float[] freqs = {5.4f, 7.1f, 6.2f, 4.8f};
-                final float[] phases = {0.0f, 1.45f, 2.85f, 4.15f};
-                for (int i = 0; i < 4; i++) {
-                    final float osc = 0.5f + 0.5f * (float) Math.sin(tSec * freqs[i] + phases[i])
-                            * (0.72f + 0.28f * (float) Math.cos(tSec * (freqs[i] * 0.43f) + i));
-                    final float h = eqMinH + (eqMaxH - eqMinH) * osc * audioEqSmoothLevel;
+                final float[] freqs = {5.2f, 7.3f, 6.4f, 7.9f, 5.6f};
+                final float[] phases = {0.0f, 1.15f, 2.35f, 3.55f, 4.75f};
+                final float[] weights = {0.68f, 0.90f, 1.0f, 0.88f, 0.66f};
+                final int[] eqColors = {jewelSapphire, jewelCyan, jewelEmerald, jewelViolet, jewelRose};
+                for (int i = 0; i < 5; i++) {
+                    final float s1 = (float) Math.sin(tSec * freqs[i] + phases[i]);
+                    final float s2 = (float) Math.cos(tSec * (freqs[i] * 0.52f) + i * 0.9f);
+                    final float osc = Utilities.clamp01(0.5f + 0.5f * s1 * (0.68f + 0.32f * s2));
+                    final float resting = eqMinH * (0.85f + 0.45f * weights[i]);
+                    final float activeH = eqMinH + (eqMaxH - eqMinH) * osc * weights[i];
+                    final float h = lerp(resting, activeH, audioEqSmoothLevel);
                     final float bx = eqStartX + i * (eqBarW + eqGap);
-                    audioEqPaint.setColor(Theme.multAlpha(accent, 0.62f + 0.38f * audioEqSmoothLevel * (0.45f + 0.55f * osc)));
-                    canvas.drawRoundRect(bx, centerY - h * 0.5f, bx + eqBarW, centerY + h * 0.5f, eqRadius, eqRadius, audioEqPaint);
+                    if (audioEqSmoothLevel > 0.05f) {
+                        audioPulsePaint.setColor(Theme.multAlpha(eqColors[i], 0.22f * audioEqSmoothLevel));
+                        canvas.drawRoundRect(bx - dpf2(1.0f), eqCenterY - h * 0.5f - dpf2(1.0f), bx + eqBarW + dpf2(1.0f), eqCenterY + h * 0.5f + dpf2(1.0f), eqRadius + dpf2(1.0f), eqRadius + dpf2(1.0f), audioPulsePaint);
+                    }
+                    audioEqPaint.setColor(Theme.multAlpha(eqColors[i], 0.78f + 0.22f * audioEqSmoothLevel * (0.4f + 0.6f * osc)));
+                    canvas.drawRoundRect(bx, eqCenterY - h * 0.5f, bx + eqBarW, eqCenterY + h * 0.5f, eqRadius, eqRadius, audioEqPaint);
                 }
 
-                // 3. Sleek inset rounded progress track + smooth shimmer + luminous playhead dot
-                final float inset = dp(16);
+                // 3. Top-center vibrant colorful live music timer (never black)
+                final int totalSec = Math.max(0, (int) Math.round(playingMessageObject.getDuration()));
+                final int elapsedSec = totalSec > 0
+                        ? Math.min(totalSec, Math.max(0, playingMessageObject.audioProgressSec))
+                        : Math.max(0, playingMessageObject.audioProgressSec);
+                final String timerText = totalSec > 0
+                        ? formatMiniMusicTimer(elapsedSec) + " / " + formatMiniMusicTimer(totalSec)
+                        : formatMiniMusicTimer(elapsedSec);
+                audioTimerPaint.setTextSize(dpf2(10.6f));
+                audioTimerPaint.setTypeface(AndroidUtilities.bold());
+                audioTimerPaint.setTextAlign(Paint.Align.CENTER);
+                final float timerTextW = audioTimerPaint.measureText(timerText);
+                final float timerCx = barW * 0.5f;
+                final float timerTop = dpf2(2.6f);
+                final float timerH = dpf2(14.2f);
+                final float timerCy = timerTop + timerH * 0.5f;
+                final float dotSpace = dpf2(7.0f);
+                final float pillHalfW = timerTextW * 0.5f + dpf2(7.5f) + dotSpace * 0.5f;
+                audioTimerBgPaint.setColor(Theme.multAlpha(jewelCyan, isDarkBar ? 0.16f : 0.10f));
+                canvas.drawRoundRect(timerCx - pillHalfW, timerTop, timerCx + pillHalfW, timerTop + timerH, timerH * 0.5f, timerH * 0.5f, audioTimerBgPaint);
+                audioTimerBorderPaint.setStyle(Paint.Style.STROKE);
+                audioTimerBorderPaint.setStrokeWidth(dpf2(0.75f));
+                audioTimerBorderPaint.setColor(Theme.multAlpha(jewelCyan, isDarkBar ? 0.34f : 0.24f));
+                canvas.drawRoundRect(timerCx - pillHalfW, timerTop, timerCx + pillHalfW, timerTop + timerH, timerH * 0.5f, timerH * 0.5f, audioTimerBorderPaint);
+                // Tiny pulsing emerald-cyan live indicator dot beside timer
+                final float liveDotX = timerCx - pillHalfW + dpf2(6.5f);
+                final float livePulse = 0.5f + 0.5f * (float) Math.sin(tSec * 5.2f);
+                audioDotPaint.setColor(ColorUtils.blendARGB(jewelEmerald, jewelCyan, livePulse));
+                canvas.drawCircle(liveDotX, timerCy, dpf2(2.1f + 0.45f * livePulse * audioEqSmoothLevel), audioDotPaint);
+                if (audioTimerGrad == null || Math.abs(audioTimerGradCx - timerCx) > 1f || Math.abs(audioTimerGradHalfW - timerTextW * 0.5f) > 1f || audioTimerGradDark != isDarkBar) {
+                    audioTimerGradCx = timerCx;
+                    audioTimerGradHalfW = Math.max(dpf2(16), timerTextW * 0.5f);
+                    audioTimerGradDark = isDarkBar;
+                    audioTimerGrad = new LinearGradient(
+                            timerCx - audioTimerGradHalfW, timerCy,
+                            timerCx + audioTimerGradHalfW, timerCy,
+                            new int[]{jewelSapphire, jewelCyan, jewelEmerald},
+                            new float[]{0f, 0.52f, 1f},
+                            Shader.TileMode.CLAMP
+                    );
+                }
+                audioTimerPaint.setShader(audioTimerGrad);
+                final Paint.FontMetrics fm = audioTimerPaint.getFontMetrics();
+                final float textBaselineY = timerCy - (fm.ascent + fm.descent) * 0.5f;
+                canvas.drawText(timerText, timerCx + dotSpace * 0.45f, textBaselineY, audioTimerPaint);
+
+                // 4. Multi-color jewel gradient progress track + gliding shimmer + vibrant gemstone scrubber dot
+                final float inset = dp(18);
                 final float left = inset;
-                final float right = Math.max(left + dp(20), getMeasuredWidth() - inset);
+                final float right = Math.max(left + dp(20), barW - inset);
                 final float progress = Utilities.clamp01(playingMessageObject.audioProgress);
                 final float p = lerp(left, right, progress);
-                final float bottom = barH - dpf2(2.2f);
-                final float top = bottom - dpf2(2.4f);
-                final float trackR = dpf2(1.2f);
+                final float bottom = barH - dpf2(2.8f);
+                final float top = bottom - dpf2(3.0f);
+                final float trackR = dpf2(1.5f);
 
-                audioTrackPaint.setColor(Theme.multAlpha(accent, 0.14f));
+                audioTrackPaint.setColor(Theme.multAlpha(jewelCyan, isDarkBar ? 0.18f : 0.14f));
                 canvas.drawRoundRect(left, top, right, bottom, trackR, trackR, audioTrackPaint);
 
-                progressPaint.setColor(accent);
+                if (audioProgressGrad == null || Math.abs(audioProgressGradLeft - left) > 1f || Math.abs(audioProgressGradRight - right) > 1f || audioProgressGradDark != isDarkBar) {
+                    audioProgressGradLeft = left;
+                    audioProgressGradRight = right;
+                    audioProgressGradDark = isDarkBar;
+                    audioProgressGrad = new LinearGradient(
+                            left, top, right, top,
+                            new int[]{jewelSapphire, jewelCyan, jewelEmerald, jewelViolet},
+                            new float[]{0f, 0.36f, 0.72f, 1f},
+                            Shader.TileMode.CLAMP
+                    );
+                }
+                progressPaint.setShader(audioProgressGrad);
                 if (p > left + dpf2(1)) {
                     canvas.drawRoundRect(left, top, p, bottom, trackR, trackR, progressPaint);
-                    // Luminous shimmer highlight gliding along played progress while active
                     if (audioEqSmoothLevel > 0.05f && (p - left) > dp(24)) {
-                        final float shimPhase = (tSec * 0.65f) % 1.0f;
+                        final float shimPhase = (tSec * 0.72f) % 1.0f;
                         final float shimX = lerp(left, p, shimPhase);
-                        final float shimW = Math.min(dp(26), (p - left) * 0.35f);
-                        audioPulsePaint.setColor(Theme.multAlpha(Color.WHITE, 0.38f * audioEqSmoothLevel));
+                        final float shimW = Math.min(dp(30), (p - left) * 0.36f);
+                        audioPulsePaint.setColor(Theme.multAlpha(Color.WHITE, 0.44f * audioEqSmoothLevel));
                         canvas.drawRoundRect(Math.max(left, shimX - shimW * 0.5f), top, Math.min(p, shimX + shimW * 0.5f), bottom, trackR, trackR, audioPulsePaint);
                     }
-                    // Tiny glowing playhead dot
+                    // Multi-color vibrant glowing gemstone scrubber dot ("ফোটা")
                     final float dotY = (top + bottom) * 0.5f;
-                    audioPulsePaint.setColor(Theme.multAlpha(accent, 0.30f));
-                    canvas.drawCircle(p, dotY, dpf2(4.0f), audioPulsePaint);
-                    canvas.drawCircle(p, dotY, dpf2(2.2f), progressPaint);
+                    final float dotPulse = 0.5f + 0.5f * (float) Math.sin(tSec * 4.8f);
+                    final int dotOuter = ColorUtils.blendARGB(jewelViolet, jewelRose, dotPulse);
+                    final int dotRing = ColorUtils.blendARGB(jewelRose, jewelEmerald, dotPulse * 0.55f);
+                    audioPulsePaint.setColor(Theme.multAlpha(dotOuter, 0.32f + 0.14f * audioEqSmoothLevel * dotPulse));
+                    canvas.drawCircle(p, dotY, dpf2(6.2f + 1.3f * dotPulse * audioEqSmoothLevel), audioPulsePaint);
+                    audioDotPaint.setColor(dotRing);
+                    canvas.drawCircle(p, dotY, dpf2(3.8f), audioDotPaint);
+                    audioDotPaint.setColor(Color.WHITE);
+                    canvas.drawCircle(p, dotY, dpf2(1.75f), audioDotPaint);
                 }
+                progressPaint.setShader(null);
 
                 if ((isPlaying || audioEqSmoothLevel > 0.01f) && getVisibility() == VISIBLE) {
                     postInvalidateOnAnimation();
