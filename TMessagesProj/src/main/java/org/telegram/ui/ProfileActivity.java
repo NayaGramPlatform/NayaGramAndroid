@@ -6074,8 +6074,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (light > 0f) {
                     color = ColorUtils.blendARGB(color, 0xFFFFFFFF, light);
                 }
-                final int crispBlurColor = Theme.isCurrentThemeDark() ? 0xFFFFFFFF : (isOnline[0] ? 0xFF0066FF : 0xFF000000);
-                color = ColorUtils.blendARGB(color, crispBlurColor, headerBlurFactor);
+                final int premiumBlurColor = Theme.isCurrentThemeDark()
+                        ? (isOnline[0] ? 0xFF38BDF8 : 0xFFE0F2FE)
+                        : (isOnline[0] ? 0xFF007AFF : 0xFF1D4ED8);
+                color = ColorUtils.blendARGB(color, premiumBlurColor, headerBlurFactor);
                 super.setTextColor(color);
                 if (showStatusButton != null) {
                     showStatusButton.setTextColor(Theme.multAlpha(Theme.adaptHSV(color, -.02f, +.15f), 1.4f));
@@ -13115,20 +13117,20 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         }
         boolean isDark = Theme.isCurrentThemeDark();
         if (online) {
-            return isDark ? 0xFF38BDF8 : 0xFF0066FF;
+            return isDark ? 0xFF38BDF8 : 0xFF007AFF;
         } else {
-            return isDark ? 0xFFFFFFFF : 0xFF000000;
+            return isDark ? 0xFFE0F2FE : 0xFF1D4ED8;
         }
     }
 
     /**
-     * Crisp, bold, non-grey color for the dedicated second-line ID · DC row below last seen:
-     * pure luminous white on colored/dark headers, pure crisp ink black on light headers.
+     * Premium jewel-toned, non-grey, non-black color for the dedicated second-line ID · DC row below last seen:
+     * pure luminous white on colored headers, rich ocean cyan-teal on light headers, luminous aqua cyan on dark headers.
      */
     private int getNayaIdDcColor() {
         final float colored = (peerColor != null || hasCustomPhoto) ? 1.0f : Utilities.clamp01(contentLight * getBackdropProgress());
         final boolean isDark = Theme.isCurrentThemeDark();
-        final int plainColor = isDark ? 0xFFFFFFFF : 0xFF000000;
+        final int plainColor = isDark ? 0xFF67E8F9 : 0xFF0E7490;
         final int color = colored > 0.05f ? ColorUtils.blendARGB(plainColor, 0xFFFFFFFF, colored) : plainColor;
         return ColorUtils.blendARGB(color, plainColor, headerBlurFactor);
     }
