@@ -102,6 +102,20 @@ android {
             // direct-download APKs pass -PcompressApkJniLibs=true to DEFLATE-compress DEX.
             useLegacyPackaging = compressApkJniLibs
         }
+        resources {
+            // Strip build-time metadata, licenses, and Kotlin coroutine debug probes to keep Play Store AAB & APKs lean.
+            excludes += [
+                "META-INF/LICENSE*",
+                "META-INF/NOTICE*",
+                "META-INF/DEPENDENCIES",
+                "META-INF/*.version",
+                "META-INF/AL2.0",
+                "META-INF/LGPL2.1",
+                "DebugProbesKt.bin",
+                "kotlin-tooling-metadata.json",
+                "google/protobuf/*.proto"
+            ]
+        }
     }
 
     buildTypes {

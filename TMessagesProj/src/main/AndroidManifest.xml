@@ -21,6 +21,7 @@
 
         <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="com.google.android.gms.permission.AD_ID" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -114,7 +115,10 @@
         android:resizeableActivity="true"
         android:enableOnBackInvokedCallback="true"
     >
-        <!-- AdMob SDK is omitted while NayaGramAdsConfig.ENABLE_ADS is false to keep Play Store download size compact. -->
+        <!-- Google AdMob App ID (keeps AD_ID & UMP consent compliant with Play Console declaration). -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-3940256099942544~3347511713" />
 
         <!-- media3-session (1.11+) adds it so that Bluetooth on API 36/37 lists a
              MediaLibraryService app as a media player. Telegram has no MediaLibraryService. -->

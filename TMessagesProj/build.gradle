@@ -56,7 +56,9 @@ dependencies {
     implementation 'dev.samstevens.totp:totp:1.7.1'
     implementation 'androidx.webkit:webkit:1.14.0'
     implementation 'androidx.work:work-runtime:2.9.1'
-    // AdMob + UMP SDKs omitted while NayaGramAdsConfig.ENABLE_ADS is false (saves ~3,555 classes / ~5 MB raw DEX + datastore .so).
+    // AdMob monetization & UMP consent SDKs (guarded by NayaGramAdsConfig.ENABLE_ADS).
+    implementation 'com.google.android.gms:play-services-ads:24.9.0'
+    implementation 'com.google.android.ump:user-messaging-platform:4.0.0'
     implementation 'com.google.android.gms:play-services-cast-framework:21.4.0'
     implementation "androidx.mediarouter:mediarouter:1.7.0"
     implementation 'com.google.zxing:core:3.5.4'
