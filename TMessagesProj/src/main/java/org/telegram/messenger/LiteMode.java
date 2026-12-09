@@ -201,10 +201,18 @@ public class LiteMode {
         return flag;
     }
 
+    /** Blur needs RenderEffect; below it FLAG_CHAT_BLUR is hidden in settings and always off. */
+    public static boolean isBlurSupported() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S;
+    }
+
     public static boolean isEnabled(int flag) {
         if (flag == FLAG_CHAT_FORUM_TWOCOLUMN && AndroidUtilities.isTablet()) {
             // always enabled for tablets
             return true;
+        }
+        if (!isBlurSupported()) {
+            flag &= ~FLAG_CHAT_BLUR;
         }
         if ((flag & FLAG_ANIMATED_EMOJI_CHAT) > 0 || flag == FLAG_ANIMATED_EMOJI_CHAT_NOT_PREMIUM || flag == FLAG_ANIMATED_EMOJI_CHAT_PREMIUM) {
             if (loaded && (getValue(true) & FLAG_ANIMATED_EMOJI_CHAT) == 0 && (getValue(true) & FLAG_ANIMATED_EMOJI_CHAT_PREMIUM) == 0) {

@@ -73,6 +73,7 @@ import org.telegram.messenger.R;
 import org.telegram.messenger.SendMessagesHelper;
 import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.UserObject;
+import org.telegram.messenger.Utilities;
 import org.telegram.messenger.voip.GroupCallMessage;
 import org.telegram.messenger.voip.GroupCallMessagesController;
 import org.telegram.messenger.voip.VoIPService;
@@ -1293,8 +1294,8 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 35 + 16, 0, (isSideMenued ? 64 : 0) + 36, 0));
                 closeButton.setVisibility(GONE);
             } else if (style == STYLE_AUDIO_PLAYER) {
-                playButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.LEFT, 3, 0, 0, 0));
-                titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 37, 0, (isSideMenued ? 64 : 0) + 36, 0));
+                playButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.LEFT, 4, 0, 0, 0));
+                titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 58, 0, (isSideMenued ? 64 : 0) + 36, 0));
                 createPlaybackSpeedButton();
                 if (playbackSpeedButton != null) {
                     playbackSpeedButton.setVisibility(VISIBLE);
@@ -2654,6 +2655,11 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     }
 
     private final Paint progressPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint audioTrackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint audioEqPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint audioPulsePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private float audioEqSmoothLevel = 0f;
+    private long audioLastFrameMs = 0L;
 
     public int getCurrentStyle() {
         return currentStyle;
@@ -2686,14 +2692,85 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         if (currentStyle == STYLE_AUDIO_PLAYER) {
             MessageObject playingMessageObject = MediaController.getInstance().getPlayingMessageObject();
             if (playingMessageObject != null) {
-                final float left = -dpf2(1);
-                final float right = getMeasuredWidth() + dpf2(1);
-                final float p = lerp(left, right, playingMessageObject.audioProgress);
-                final float bottom = getMeasuredHeight();
-                final float top = bottom - dpf2(2);
+                final long nowMs = SystemClock.uptimeMillis();
+                final float dt = audioLastFrameMs == 0L ? 0.016f : Math.min(0.05f, Math.max(0f, (nowMs - audioLastFrameMs) * 0.001f));
+                audioLastFrameMs = nowMs;
 
-                progressPaint.setColor(getThemedColor(Theme.key_telegram_color));
-                canvas.drawRoundRect(left, top, p, bottom, dpf2(1), dpf2(1), progressPaint);
+                final boolean isPlaying = !MediaController.getInstance().isMessagePaused();
+                final float targetLevel = isPlaying ? 1.0f : 0.0f;
+                audioEqSmoothLevel += (targetLevel - audioEqSmoothLevel) * Math.min(1f, dt * 10f);
+
+                final int accent = getThemedColor(Theme.key_telegram_color);
+                final float tSec = (nowMs % 600000L) * 0.001f;
+                final float barH = getMeasuredHeight();
+                final float centerY = barH * 0.5f;
+                final float shiftX = playButton != null ? playButton.getTranslationX() : 0f;
+
+                // 1. Subtle breathing circular accent glow behind play/pause button
+                if (playButton != null && playButton.getVisibility() == VISIBLE) {
+                    final float btnCx = playButton.getX() + playButton.getWidth() * 0.5f;
+                    final float btnCy = playButton.getY() + playButton.getHeight() * 0.5f;
+                    audioPulsePaint.setColor(Theme.multAlpha(accent, 0.13f + 0.05f * audioEqSmoothLevel));
+                    canvas.drawCircle(btnCx, btnCy, dpf2(13.5f), audioPulsePaint);
+                    if (audioEqSmoothLevel > 0.02f) {
+                        final float wave = 0.5f + 0.5f * (float) Math.sin(tSec * 4.2f);
+                        audioPulsePaint.setColor(Theme.multAlpha(accent, (0.14f - 0.09f * wave) * audioEqSmoothLevel));
+                        canvas.drawCircle(btnCx, btnCy, dpf2(13.5f + 4.2f * wave), audioPulsePaint);
+                    }
+                }
+
+                // 2. Live smooth 4-bar equalizer wave next to play/pause button
+                final float eqStartX = dp(40) + shiftX;
+                final float eqBarW = dpf2(2.4f);
+                final float eqGap = dpf2(2.0f);
+                final float eqMinH = dpf2(3.2f);
+                final float eqMaxH = dpf2(13.5f);
+                final float eqRadius = eqBarW * 0.5f;
+                final float[] freqs = {5.4f, 7.1f, 6.2f, 4.8f};
+                final float[] phases = {0.0f, 1.45f, 2.85f, 4.15f};
+                for (int i = 0; i < 4; i++) {
+                    final float osc = 0.5f + 0.5f * (float) Math.sin(tSec * freqs[i] + phases[i])
+                            * (0.72f + 0.28f * (float) Math.cos(tSec * (freqs[i] * 0.43f) + i));
+                    final float h = eqMinH + (eqMaxH - eqMinH) * osc * audioEqSmoothLevel;
+                    final float bx = eqStartX + i * (eqBarW + eqGap);
+                    audioEqPaint.setColor(Theme.multAlpha(accent, 0.62f + 0.38f * audioEqSmoothLevel * (0.45f + 0.55f * osc)));
+                    canvas.drawRoundRect(bx, centerY - h * 0.5f, bx + eqBarW, centerY + h * 0.5f, eqRadius, eqRadius, audioEqPaint);
+                }
+
+                // 3. Sleek inset rounded progress track + smooth shimmer + luminous playhead dot
+                final float inset = dp(16);
+                final float left = inset;
+                final float right = Math.max(left + dp(20), getMeasuredWidth() - inset);
+                final float progress = Utilities.clamp01(playingMessageObject.audioProgress);
+                final float p = lerp(left, right, progress);
+                final float bottom = barH - dpf2(2.2f);
+                final float top = bottom - dpf2(2.4f);
+                final float trackR = dpf2(1.2f);
+
+                audioTrackPaint.setColor(Theme.multAlpha(accent, 0.14f));
+                canvas.drawRoundRect(left, top, right, bottom, trackR, trackR, audioTrackPaint);
+
+                progressPaint.setColor(accent);
+                if (p > left + dpf2(1)) {
+                    canvas.drawRoundRect(left, top, p, bottom, trackR, trackR, progressPaint);
+                    // Luminous shimmer highlight gliding along played progress while active
+                    if (audioEqSmoothLevel > 0.05f && (p - left) > dp(24)) {
+                        final float shimPhase = (tSec * 0.65f) % 1.0f;
+                        final float shimX = lerp(left, p, shimPhase);
+                        final float shimW = Math.min(dp(26), (p - left) * 0.35f);
+                        audioPulsePaint.setColor(Theme.multAlpha(Color.WHITE, 0.38f * audioEqSmoothLevel));
+                        canvas.drawRoundRect(Math.max(left, shimX - shimW * 0.5f), top, Math.min(p, shimX + shimW * 0.5f), bottom, trackR, trackR, audioPulsePaint);
+                    }
+                    // Tiny glowing playhead dot
+                    final float dotY = (top + bottom) * 0.5f;
+                    audioPulsePaint.setColor(Theme.multAlpha(accent, 0.30f));
+                    canvas.drawCircle(p, dotY, dpf2(4.0f), audioPulsePaint);
+                    canvas.drawCircle(p, dotY, dpf2(2.2f), progressPaint);
+                }
+
+                if ((isPlaying || audioEqSmoothLevel > 0.01f) && getVisibility() == VISIBLE) {
+                    postInvalidateOnAnimation();
+                }
             }
         }
         wasDraw = true;

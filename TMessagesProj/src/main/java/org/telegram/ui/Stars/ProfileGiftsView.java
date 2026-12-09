@@ -220,6 +220,9 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
     private final Paint dropSpecularPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint dropBouncePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint avatarRimGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path sparklePath = new Path();
+    private final Paint sparklePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint sparkleHaloPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF ovalScratch = new RectF();
     private Shader rimGradient;
     private float cachedHighlightRadius = -1f;
@@ -274,6 +277,73 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
         avatarRimGlowPaint.setStyle(Paint.Style.STROKE);
         avatarRimGlowPaint.setStrokeCap(Paint.Cap.ROUND);
+
+        sparklePaint.setStyle(Paint.Style.FILL);
+        sparklePaint.setColor(Color.WHITE);
+        sparkleHaloPaint.setStyle(Paint.Style.FILL);
+        sparkleHaloPaint.setColor(Color.WHITE);
+    }
+
+    /**
+     * Draws a crisp, delicate bright-white 4-point diamond star sparkle (Cherrygram shimmer)
+     * with a soft micro halo — subtle and refined, never overcrowded.
+     */
+    private void drawSparkleStar(Canvas canvas, float cx, float cy, float radius, float alpha) {
+        if (alpha <= 0.02f || radius < 0.7f) return;
+        sparkleHaloPaint.setAlpha((int) (0xFF * clampRange(alpha * 0.28f, 0f, 1f)));
+        canvas.drawCircle(cx, cy, radius * 1.15f, sparkleHaloPaint);
+
+        final float inner = radius * 0.22f;
+        sparklePath.rewind();
+        sparklePath.moveTo(cx, cy - radius);
+        sparklePath.quadTo(cx + inner * 0.55f, cy - inner * 0.55f, cx + radius, cy);
+        sparklePath.quadTo(cx + inner * 0.55f, cy + inner * 0.55f, cx, cy + radius);
+        sparklePath.quadTo(cx - inner * 0.55f, cy + inner * 0.55f, cx - radius, cy);
+        sparklePath.quadTo(cx - inner * 0.55f, cy - inner * 0.55f, cx, cy - radius);
+        sparklePath.close();
+
+        sparklePaint.setAlpha((int) (0xFF * clampRange(alpha, 0f, 1f)));
+        canvas.drawPath(sparklePath, sparklePaint);
+    }
+
+    /**
+     * Renders 5 subtle, evenly distributed bright-white twinkling sparkles orbiting gently
+     * inside the translucent liquid glass sphere (seeded deterministically per gift id).
+     */
+    private void drawGiftSparkles(Canvas canvas, long seedId, float r, float t, float alpha, float grow, float pullShiftX, float pullShiftY) {
+        final float baseAlpha = alpha * (0.78f + 0.18f * clampRange(grow, 0f, 1f));
+        if (baseAlpha <= 0.03f || r < dp(8f)) return;
+        final int count = 5;
+        long h = seedId ^ 0x9E3779B97F4A7C15L;
+        for (int k = 0; k < count; k++) {
+            h = h * 6364136223846793005L + 1442695040888963407L;
+            final float fracA = ((h >>> 16) & 0x3FF) / 1024.0f;
+            final float fracR = ((h >>> 26) & 0x3FF) / 1024.0f;
+            final float fracF = ((h >>> 36) & 0x3FF) / 1024.0f;
+
+            // Evenly spaced around the outer ring of the bubble so the central NFT stays crisp
+            final float baseAngle = (float) (k * TWO_PI / count + fracA * 0.85f);
+            final float driftDir = (k % 2 == 0) ? 1f : -1f;
+            final float ang = baseAngle + driftDir * t * (0.20f + 0.14f * fracF);
+            final float dist = r * (0.46f + 0.30f * fracR + 0.04f * (float) Math.sin(t * 0.9f + k * 1.7f));
+            final float sx = (float) Math.cos(ang) * dist + pullShiftX * 0.25f;
+            final float sy = (float) Math.sin(ang) * dist + pullShiftY * 0.25f;
+
+            // Gentle staggered diamond twinkle
+            final float wave = 0.5f + 0.5f * (float) Math.sin(t * (1.75f + 0.85f * fracF) + k * 2.13f + fracA * 6.28f);
+            final float twinkle = 0.22f + 0.78f * (wave * wave);
+            final float starR = r * (0.068f + 0.045f * (k == 0 || k == 2 ? 1f : fracR)) * (0.62f + 0.38f * twinkle);
+            drawSparkleStar(canvas, sx, sy, starR, baseAlpha * twinkle);
+        }
+    }
+
+    // Compatibility hooks for upstream Telegram Android 13.4.6 ProfileActivity
+    public void setBubbles(boolean enabled) {
+        // 3D liquid orbital bubbles are always active in NayaGram
+    }
+
+    public boolean isInSpinArea(float x, float y) {
+        return isInCarouselZone(x, y);
     }
 
     private void ensureDropHighlightShaders(float r) {
@@ -701,15 +771,8 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
                 canvas.drawPath(dropPath, bubblePaint);
             }
 
-            // 3. Twinkling floating sparkles inside the liquid sphere
-            if (particles != null) {
-                canvas.save();
-                float pScale = r / dp(26f);
-                canvas.scale(pScale, pScale);
-                particles.process();
-                particles.draw(canvas, Color.WHITE, alpha * (0.58f + 0.24f * clampRange(drawGrow, 0f, 1f)));
-                canvas.restore();
-            }
+            // 3. Subtle bright-white twinkling 4-point diamond sparkles inside the liquid sphere
+            drawGiftSparkles(canvas, id, r, t, alpha * shade, drawGrow, pullShiftX, pullShiftY);
 
             // 4. NFT gift sticker floating inside liquid (ProfileGiftDropView.swift:253-260)
             if (emojiDrawable != null) {
