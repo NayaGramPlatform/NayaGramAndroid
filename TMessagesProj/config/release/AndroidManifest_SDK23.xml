@@ -35,8 +35,7 @@
         android:largeHeap="true"
         android:supportsRtl="false"
         android:requestLegacyExternalStorage="true"
-        android:extractNativeLibs="true"
-        tools:replace="android:supportsRtl,android:label,android:extractNativeLibs">
+        tools:replace="android:supportsRtl,android:label">
 
         <meta-data android:name="com.google.android.maps.v2.API_KEY" android:value="AIzaSyA-t0jLPjUt2FxrA8VPK2EiYHcYcboIR6k" />
 

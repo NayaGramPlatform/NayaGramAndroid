@@ -391,7 +391,7 @@ jobs:
           COMPACT_APK=$(find TMessagesProj_App/build/outputs/apk/bundleAfat_SDK23/release -name "*.apk" | head -n 1)
           if [ -n "$COMPACT_APK" ] && [ -f "$COMPACT_APK" ]; then
             cp "$COMPACT_APK" build_output/NayaGram-Release.apk
-            echo "Secured compact direct-download APK: $(ls -lh build_output/NayaGram-Release.apk)"
+            echo "Secured compact universal APK: $(ls -lh build_output/NayaGram-Release.apk)"
           else
             java -jar bundletool-all-1.17.2.jar build-apks \
               --bundle=build_output/NayaGram-Release.aab \
@@ -402,6 +402,30 @@ jobs:
               --ks-key-alias="$KEY_ALIAS" \
               --key-pass=pass:"$KEY_PASS"
             unzip -p build_output/app.apks universal.apk > build_output/NayaGram-Release.apk
+          fi
+          # Build device-specific compact arm64-v8a APK (~32-36 MB, matches Telegram size for modern 64-bit phones)
+          ./gradlew :TMessagesProj_App:assembleBundleAfat_SDK23Release -PcompressApkJniLibs=true -PtargetAbis=arm64-v8a \
+            --no-daemon --max-workers="${GRADLE_WORKERS}" -Dorg.gradle.jvmargs="${GRADLE_JVM_ARGS}" \
+            -PRELEASE_KEYSTORE_PATH="$PWD/TMessagesProj/config/nayagrampro.jks" \
+            -PRELEASE_STORE_PASSWORD="$STORE_PASS" \
+            -PRELEASE_KEY_PASSWORD="$KEY_PASS" \
+            -PRELEASE_KEY_ALIAS="$KEY_ALIAS"
+          ARM64_APK=$(find TMessagesProj_App/build/outputs/apk/bundleAfat_SDK23/release -name "*.apk" | head -n 1)
+          if [ -n "$ARM64_APK" ] && [ -f "$ARM64_APK" ]; then
+            cp "$ARM64_APK" build_output/NayaGram-Release-arm64-v8a.apk
+            echo "Secured device-specific arm64-v8a APK: $(ls -lh build_output/NayaGram-Release-arm64-v8a.apk)"
+          fi
+          # Build device-specific compact armeabi-v7a APK (~31-35 MB for 32-bit Android phones)
+          ./gradlew :TMessagesProj_App:assembleBundleAfat_SDK23Release -PcompressApkJniLibs=true -PtargetAbis=armeabi-v7a \
+            --no-daemon --max-workers="${GRADLE_WORKERS}" -Dorg.gradle.jvmargs="${GRADLE_JVM_ARGS}" \
+            -PRELEASE_KEYSTORE_PATH="$PWD/TMessagesProj/config/nayagrampro.jks" \
+            -PRELEASE_STORE_PASSWORD="$STORE_PASS" \
+            -PRELEASE_KEY_PASSWORD="$KEY_PASS" \
+            -PRELEASE_KEY_ALIAS="$KEY_ALIAS"
+          ARM32_APK=$(find TMessagesProj_App/build/outputs/apk/bundleAfat_SDK23/release -name "*.apk" | head -n 1)
+          if [ -n "$ARM32_APK" ] && [ -f "$ARM32_APK" ]; then
+            cp "$ARM32_APK" build_output/NayaGram-Release-armeabi-v7a.apk
+            echo "Secured device-specific armeabi-v7a APK: $(ls -lh build_output/NayaGram-Release-armeabi-v7a.apk)"
           fi
           ls -lh build_output/
           df -h
@@ -492,8 +516,10 @@ jobs:
             - **Android 15+ (SDK 36) Boot FGS Compliance**: Resolved Google Play restricted foreground service warning on `BOOT_COMPLETED`.
             - **Voice Studio Pro (17 Voice Models & Real Voice)**: Crystal-clear noise-gated DSP, per-voice custom tuning, instant English demo preview, and Text-to-Voice Studio.
           files: |
-            build_output/NayaGram-Release.apk
             build_output/NayaGram-Release.aab
+            build_output/NayaGram-Release-arm64-v8a.apk
+            build_output/NayaGram-Release-armeabi-v7a.apk
+            build_output/NayaGram-Release.apk
           draft: false
           prerelease: false
           make_latest: true
@@ -506,12 +532,16 @@ jobs:
           REL_URL="https://github.com/${{ github.repository }}/releases/tag/${{ env.APP_VERSION_TAG }}"
           AAB_URL="https://github.com/${{ github.repository }}/releases/download/${{ env.APP_VERSION_TAG }}/NayaGram-Release.aab"
           APK_URL="https://github.com/${{ github.repository }}/releases/download/${{ env.APP_VERSION_TAG }}/NayaGram-Release.apk"
+          ARM64_URL="https://github.com/${{ github.repository }}/releases/download/${{ env.APP_VERSION_TAG }}/NayaGram-Release-arm64-v8a.apk"
+          ARM32_URL="https://github.com/${{ github.repository }}/releases/download/${{ env.APP_VERSION_TAG }}/NayaGram-Release-armeabi-v7a.apk"
           {
             echo ""
             echo "### Direct Release Downloads (Unlimited Free Storage)"
             echo "- **GitHub Release Page:** ${REL_URL}"
-            echo "- **Play Store AAB:** [NayaGram-Release.aab](${AAB_URL})"
-            echo "- **Standalone APK:** [NayaGram-Release.apk](${APK_URL})"
+            echo "- **Play Store AAB (16 KB + Brotli Split):** [NayaGram-Release.aab](${AAB_URL})"
+            echo "- **64-bit Phone APK (arm64-v8a, ~32-36 MB):** [NayaGram-Release-arm64-v8a.apk](${ARM64_URL})"
+            echo "- **32-bit Phone APK (armeabi-v7a, ~31-35 MB):** [NayaGram-Release-armeabi-v7a.apk](${ARM32_URL})"
+            echo "- **Universal APK (All ARM phones):** [NayaGram-Release.apk](${APK_URL})"
             echo ""
             echo "> Actions Artifacts are skipped on MasterPro to keep private Actions storage at 0 GB (500 MB free cap). Always download AAB & APK directly from GitHub Releases above."
           } >> "$GITHUB_STEP_SUMMARY"

@@ -80,14 +80,27 @@ android {
         }
     }
 
+    def compressApkJniLibs = project.hasProperty("compressApkJniLibs") && project.property("compressApkJniLibs").toString().toBoolean()
+    def requestedAbis = project.hasProperty("targetAbis")
+        ? project.property("targetAbis").toString().split(",").collect { it.trim() }.findAll { !it.isEmpty() }
+        : ["arm64-v8a", "armeabi-v7a"]
     packaging {
         jniLibs {
-            // Matches official Telegram Android 13.4.4: compresses .so in Play split APKs (~13-15 MB smaller Play Store download, ~35 MB total)
-            // while every 64-bit ELF .so retains 16 KB LOAD segment alignment (-Wl,-z,max-page-size=16384) and passes Google Play 16 KB checks.
-            useLegacyPackaging = true
+            // Play Store AAB keeps native libs uncompressed & 16 KB aligned (useLegacyPackaging = false) so Google Play's
+            // Brotli-11 transport compression + per-ABI split delivers ~30-35 MB download size with zero double-storage on disk.
+            // Direct-download APKs pass -PcompressApkJniLibs=true so standalone sideload APKs stay compact.
+            useLegacyPackaging = compressApkJniLibs
+            if (!requestedAbis.contains("arm64-v8a")) {
+                excludes += ["**/arm64-v8a/**"]
+            }
+            if (!requestedAbis.contains("armeabi-v7a")) {
+                excludes += ["**/armeabi-v7a/**"]
+            }
         }
         dex {
-            useLegacyPackaging = true
+            // Play Store AAB lets Google Play Brotli-compress uncompressed DEX (API 28+ mmap, faster launch & smaller wire download);
+            // direct-download APKs pass -PcompressApkJniLibs=true to DEFLATE-compress DEX.
+            useLegacyPackaging = compressApkJniLibs
         }
     }
 

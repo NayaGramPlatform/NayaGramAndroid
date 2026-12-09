@@ -114,10 +114,7 @@
         android:resizeableActivity="true"
         android:enableOnBackInvokedCallback="true"
     >
-        <!-- Google test App ID; replace with NayaGram's production AdMob App ID before monetization. -->
-        <meta-data
-            android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+        <!-- AdMob SDK is omitted while NayaGramAdsConfig.ENABLE_ADS is false to keep Play Store download size compact. -->
 
         <!-- media3-session (1.11+) adds it so that Bluetooth on API 36/37 lists a
              MediaLibraryService app as a media player. Telegram has no MediaLibraryService. -->
