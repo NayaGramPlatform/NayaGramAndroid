@@ -3590,7 +3590,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             premiumCrossfadeDrawable.setProgress(1f);
                         }
                         updateEmojiStatusDrawableColor(1f);
-                        onlineTextView.setTextColor(0xB3FFFFFF);
+                        onlineTextView.setTextColor(0xFFFFFFFF);
                         actionBar.setItemsBackgroundColor(Theme.ACTION_BAR_WHITE_SELECTOR_COLOR, false);
                         actionBar.setItemsColor(Color.WHITE, false);
                         overlaysView.setOverlaysVisible();
@@ -6072,9 +6072,10 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 // on the coloured background light, as the name: the peer's colours of the old header aren't seen on it
                 final float light = contentLight * getBackdropProgress();
                 if (light > 0f) {
-                    color = ColorUtils.blendARGB(color, isOnline[0] ? 0xFFFFFFFF : 0xCCFFFFFF, light);
+                    color = ColorUtils.blendARGB(color, 0xFFFFFFFF, light);
                 }
-                color = ColorUtils.blendARGB(color, getContentColor(Theme.key_windowBackgroundWhiteGrayText), headerBlurFactor);
+                final int crispBlurColor = Theme.isCurrentThemeDark() ? 0xFFFFFFFF : (isOnline[0] ? 0xFF0066FF : 0xFF000000);
+                color = ColorUtils.blendARGB(color, crispBlurColor, headerBlurFactor);
                 super.setTextColor(color);
                 if (showStatusButton != null) {
                     showStatusButton.setTextColor(Theme.multAlpha(Theme.adaptHSV(color, -.02f, +.15f), 1.4f));
@@ -6083,9 +6084,9 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             }
         };
         onlineTextView.setEllipsizeByGradient(true);
-        onlineTextView.setTextColor(applyPeerColor(getThemedColor(Theme.key_actionBarDefaultSubtitle), true, null));
+        onlineTextView.setTextColor(getNayaProfileSubtitleColor(false));
         onlineTextView.setTextSizePx(dp(14f));
-        onlineTextView.setTypeface(AndroidUtilities.bold());
+        onlineTextView.setTypeface(android.graphics.Typeface.create(AndroidUtilities.bold(), android.graphics.Typeface.BOLD));
         onlineTextView.setGravity(Gravity.LEFT);
         onlineTextView.setPivotX(dp(8));
         onlineTextView.setPivotY(dp(8));
@@ -6093,8 +6094,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         onlineTextView.setFocusable(true);
         avatarContainer2.addView(onlineTextView, LayoutHelper.createFrame(LayoutHelper.WRAP_CONTENT, LayoutHelper.WRAP_CONTENT, Gravity.LEFT | Gravity.TOP, 105, -2, 4, 0));
         nayaIdDcTextView = new SimpleTextView(context);
-        nayaIdDcTextView.setTextSize(12);
-        nayaIdDcTextView.setTypeface(AndroidUtilities.bold());
+        nayaIdDcTextView.setTextSize(13);
+        nayaIdDcTextView.setTypeface(android.graphics.Typeface.create(AndroidUtilities.bold(), android.graphics.Typeface.BOLD));
         nayaIdDcTextView.setGravity(Gravity.CENTER_HORIZONTAL);
         nayaIdDcTextView.setPadding(dp(8), dp(1), dp(8), dp(1));
         nayaIdDcTextView.setVisibility(View.GONE);
@@ -7129,7 +7130,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         } else {
             statusColor = getThemedColor(Theme.key_actionBarDefaultSubtitle);
         }
-        onlineTextView.setTextColor(ColorUtils.blendARGB(getNayaProfileSubtitleColor(online), 0xB3FFFFFF, value));
+        onlineTextView.setTextColor(ColorUtils.blendARGB(getNayaProfileSubtitleColor(online), 0xFFFFFFFF, value));
         if (extraHeight > getHeaderOnlyExtraHeight()) {
             nameTextView.setPivotY(AndroidUtilities.lerp(0, nameTextView.getMeasuredHeight(), value));
             nameTextView.setScaleX(AndroidUtilities.lerp(1f + 0.12f * diff, 1.38f, value));
@@ -10863,8 +10864,8 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
         color = isOnline[0] ? getThemedColor(Theme.key_profile_status) : AvatarDrawable.getProfileTextColorForId(userId != 0 || ChatObject.isChannel(chatId, currentAccount) && !currentChat.megagroup ? 5 : chatId, resourcesProvider);
         int subtitleColor = getThemedColor(isOnline[0] ? Theme.key_chat_status : Theme.key_actionBarDefaultSubtitle);
         if (onlineTextView != null && playProfileAnimation != 2) {
-            // from the colors of the header of the chat, where the status moves from
-            onlineTextView.setTextColor(ColorUtils.blendARGB(subtitleColor, applyPeerColor(color, true, isOnline[0]), progress));
+            // Keep crisp bold non-grey status color when opening profile
+            onlineTextView.setTextColor(ColorUtils.blendARGB(subtitleColor, getNayaProfileSubtitleColor(isOnline[0]), progress));
         }
         extraHeight = initialAnimationExtraHeight * progress;
         color = AvatarDrawable.getProfileColorForId(userId != 0 ? userId : chatId, resourcesProvider);
@@ -11015,7 +11016,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             if (playProfileAnimation == 2) {
                 avatarColor = getAverageColor(avatarImage.getImageReceiver());
                 nameTextView.setTextColor(Color.WHITE);
-                onlineTextView.setTextColor(0xB3FFFFFF);
+                onlineTextView.setTextColor(0xFFFFFFFF);
                 actionBar.setItemsBackgroundColor(Theme.ACTION_BAR_WHITE_SELECTOR_COLOR, false);
                 if (showStatusButton != null) {
                     showStatusButton.setBackgroundColor(0x23ffffff);
@@ -13028,7 +13029,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             } else {
                 statusColor = getThemedColor(Theme.key_actionBarDefaultSubtitle);
             }
-            onlineTextView.setTextColor(ColorUtils.blendARGB(getNayaProfileSubtitleColor(isOnline[0]), 0xB3FFFFFF, currentExpandAnimatorValue));
+            onlineTextView.setTextColor(ColorUtils.blendARGB(getNayaProfileSubtitleColor(isOnline[0]), 0xFFFFFFFF, currentExpandAnimatorValue));
         }
         if (showStatusButton != null) {
             showStatusButton.setBackgroundColor(ColorUtils.blendARGB(Theme.multAlpha(Theme.adaptHSV(actionBarBackgroundColor, +0.18f, -0.1f), 0.5f), 0x23ffffff, currentExpandAnimatorValue));
@@ -13110,26 +13111,25 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
 
     private int getNayaProfileSubtitleColor(boolean online) {
         if (peerColor != null) {
-            int key = online ? Theme.key_profile_status : Theme.key_actionBarDefaultSubtitle;
-            return applyPeerColor(getThemedColor(key), true, online);
+            return 0xFFFFFFFF;
         }
         boolean isDark = Theme.isCurrentThemeDark();
         if (online) {
-            return isDark ? 0xFF38BDF8 : 0xFF0284C7;
+            return isDark ? 0xFF38BDF8 : 0xFF0066FF;
         } else {
-            return isDark ? 0xFFE2E8F0 : 0xFF334155;
+            return isDark ? 0xFFFFFFFF : 0xFF000000;
         }
     }
 
     /**
-     * Crisp, bright, non-grey color for the dedicated second-line ID · DC row below last seen:
-     * pure luminous white on colored headers, crisp deep ink on light headers, crisp snow white on dark headers.
+     * Crisp, bold, non-grey color for the dedicated second-line ID · DC row below last seen:
+     * pure luminous white on colored/dark headers, pure crisp ink black on light headers.
      */
     private int getNayaIdDcColor() {
         final float colored = (peerColor != null || hasCustomPhoto) ? 1.0f : Utilities.clamp01(contentLight * getBackdropProgress());
         final boolean isDark = Theme.isCurrentThemeDark();
-        final int plainColor = isDark ? 0xFFF8FAFC : 0xFF0F172A;
-        final int color = colored > 0.05f ? ColorUtils.blendARGB(plainColor, 0xFAFFFFFF, colored) : plainColor;
+        final int plainColor = isDark ? 0xFFFFFFFF : 0xFF000000;
+        final int color = colored > 0.05f ? ColorUtils.blendARGB(plainColor, 0xFFFFFFFF, colored) : plainColor;
         return ColorUtils.blendARGB(color, plainColor, headerBlurFactor);
     }
 
