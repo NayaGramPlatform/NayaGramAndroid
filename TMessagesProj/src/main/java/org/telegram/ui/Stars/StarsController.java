@@ -3527,8 +3527,113 @@ public class StarsController {
         public GiftsList(int currentAccount, long dialogId, boolean load) {
             this.currentAccount = currentAccount;
             this.dialogId = dialogId;
+            loadOfflineCacheAsync();
             if (load) load();
         }
+        private boolean offlineCacheTried = false;
+
+        private java.io.File getOfflineCacheFile() {
+            if (isCollection || craftingGiftId != 0 || hasFilters() || peer_color_available) {
+                return null;
+            }
+            try {
+                java.io.File dir = new java.io.File(ApplicationLoader.getFilesDirFixed(), "naya_gifts_cache");
+                if (!dir.exists()) {
+                    dir.mkdirs();
+                }
+                return new java.io.File(dir, "gifts_" + currentAccount + "_" + dialogId + ".bin");
+            } catch (Throwable ignored) {
+                return null;
+            }
+        }
+
+        private void loadOfflineCacheAsync() {
+            if (offlineCacheTried) return;
+            offlineCacheTried = true;
+            final java.io.File cacheFile = getOfflineCacheFile();
+            if (cacheFile == null) return;
+            Utilities.globalQueue.postRunnable(() -> {
+                if (!cacheFile.exists() || cacheFile.length() <= 4 || cacheFile.length() > 4 * 1024 * 1024) {
+                    return;
+                }
+                byte[] bytes = null;
+                try (java.io.FileInputStream fis = new java.io.FileInputStream(cacheFile)) {
+                    bytes = new byte[(int) cacheFile.length()];
+                    int off = 0;
+                    while (off < bytes.length) {
+                        int r = fis.read(bytes, off, bytes.length - off);
+                        if (r <= 0) break;
+                        off += r;
+                    }
+                    if (off != bytes.length) bytes = null;
+                } catch (Throwable ignored) {
+                    bytes = null;
+                }
+                if (bytes == null) return;
+                TL_stars.TL_payments_savedStarGifts parsed = null;
+                org.telegram.tgnet.SerializedData in = null;
+                try {
+                    in = new org.telegram.tgnet.SerializedData(bytes);
+                    int constructor = in.readInt32(false);
+                    parsed = TL_stars.TL_payments_savedStarGifts.TLdeserialize(in, constructor, false);
+                } catch (Throwable ignored) {
+                    parsed = null;
+                } finally {
+                    if (in != null) {
+                        try { in.cleanup(); } catch (Throwable ignored) {}
+                    }
+                }
+                if (parsed == null || parsed.gifts == null || parsed.gifts.isEmpty()) return;
+                final TL_stars.TL_payments_savedStarGifts cached = parsed;
+                AndroidUtilities.runOnUIThread(() -> {
+                    if (!gifts.isEmpty()) return;
+                    try {
+                        if (cached.users != null) {
+                            MessagesController.getInstance(currentAccount).putUsers(cached.users, true);
+                        }
+                        if (cached.chats != null) {
+                            MessagesController.getInstance(currentAccount).putChats(cached.chats, true);
+                        }
+                        gifts.addAll(cached.gifts);
+                        totalCount = Math.max(cached.count, gifts.size());
+                        chat_notifications_enabled = (cached.flags & 2) != 0 ? cached.chat_notifications_enabled : null;
+                        NotificationCenter.getInstance(currentAccount).postNotificationName(NotificationCenter.starUserGiftsLoaded, dialogId, GiftsList.this);
+                    } catch (Throwable ignored) {
+                    }
+                });
+            });
+        }
+
+        private void saveOfflineCacheAsync(final TL_stars.TL_payments_savedStarGifts rez) {
+            if (rez == null) return;
+            final java.io.File cacheFile = getOfflineCacheFile();
+            if (cacheFile == null) return;
+            Utilities.globalQueue.postRunnable(() -> {
+                org.telegram.tgnet.SerializedData out = null;
+                try {
+                    out = new org.telegram.tgnet.SerializedData(rez.getObjectSize());
+                    rez.serializeToStream(out);
+                    byte[] bytes = out.toByteArray();
+                    java.io.File tmp = new java.io.File(cacheFile.getParentFile(), cacheFile.getName() + ".tmp");
+                    try (java.io.FileOutputStream fos = new java.io.FileOutputStream(tmp)) {
+                        fos.write(bytes);
+                        fos.getFD().sync();
+                    }
+                    if (!tmp.renameTo(cacheFile)) {
+                        try (java.io.FileOutputStream fos = new java.io.FileOutputStream(cacheFile)) {
+                            fos.write(bytes);
+                        }
+                        tmp.delete();
+                    }
+                } catch (Throwable ignored) {
+                } finally {
+                    if (out != null) {
+                        try { out.cleanup(); } catch (Throwable ignored) {}
+                    }
+                }
+            });
+        }
+
 
         public boolean isCollection = false;
         public int collectionId;
@@ -3760,7 +3865,10 @@ public class StarsController {
                 currentRequestId = -1;
             }
             loading = false;
-            gifts.clear();
+            boolean isOffline = ConnectionsManager.getInstance(currentAccount).getConnectionState() == ConnectionsManager.ConnectionStateWaitingForNetwork;
+            if (!isOffline || gifts.isEmpty()) {
+                gifts.clear();
+            }
             lastOffset = null;
             endReached = false;
             if (load || shown) load();
@@ -3820,6 +3928,7 @@ public class StarsController {
 
                     if (first) {
                         gifts.clear();
+                        saveOfflineCacheAsync(rez);
                     }
                     gifts.addAll(rez.gifts);
                     lastOffset = rez.next_offset;
