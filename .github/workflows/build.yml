@@ -420,6 +420,12 @@ jobs:
                       zout.writestr(zi, data, compress_type=zipfile.ZIP_STORED)
                   else:
                       zout.writestr(zi, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
+              names = set(zout.namelist())
+              has_map = "BUNDLE-METADATA/com.android.tools.build.obfuscation/proguard.map" in names
+              sym_files = [n for n in names if n.startswith("BUNDLE-METADATA/com.android.tools.build.debugsymbols/") and n.endswith(".sym")]
+              print(f"  Play Console 0-Warning Check: proguard.map={has_map}, native_debug_symbols={len(sym_files)}")
+              if not has_map or len(sym_files) < 2:
+                  raise SystemExit("ERROR: Missing proguard.map or native debug symbols in AAB!")
           PY
           if [ -f build_output/NayaGram-Release.opt.aab ]; then
             jarsigner -digestalg SHA-256               -keystore TMessagesProj/config/nayagrampro.jks               -storepass "$STORE_PASS"               -keypass "$KEY_PASS"               build_output/NayaGram-Release.opt.aab "$KEY_ALIAS"
