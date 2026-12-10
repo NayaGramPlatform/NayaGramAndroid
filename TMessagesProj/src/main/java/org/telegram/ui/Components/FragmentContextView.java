@@ -2676,6 +2676,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     private float audioTimerGradHalfW = -1f;
     private boolean audioTimerGradDark = false;
     private float audioEqSmoothLevel = 0f;
+    private final float[] audioDjPeaks = new float[6];
     private long audioLastFrameMs = 0L;
     private boolean audioScrubbing = false;
     private float audioScrubProgress = 0f;
@@ -2747,7 +2748,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         if (audioStyle) {
             final int bgColor = getThemedColor(Theme.key_inappPlayerBackground);
             final boolean isDarkBar = ColorUtils.calculateLuminance(bgColor) < 0.5;
-            final int iconTint = isDarkBar ? 0xFFFB7185 : 0xFFE11D48;
+            final int iconTint = isDarkBar ? 0xFFBAE6FD : 0xFF334155;
             if (closeButtonFilter == null || closeButtonFilterColor != iconTint) {
                 closeButton.setColorFilter(closeButtonFilter = new PorterDuffColorFilter(closeButtonFilterColor = iconTint, PorterDuff.Mode.SRC_IN));
             }
@@ -2756,10 +2757,10 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 styledCloseBgColor = bgColor;
                 final android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
                 pill.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-                pill.setColor(isDarkBar ? 0x2DF43F5E : 0x18F43F5E);
-                pill.setStroke(dp(1), isDarkBar ? 0x55FB7185 : 0x38E11D48);
+                pill.setColor(isDarkBar ? 0x2238BDF8 : 0x120284C7);
+                pill.setStroke(dp(1), isDarkBar ? 0x4438BDF8 : 0x280284C7);
                 final android.graphics.drawable.Drawable ripple = Theme.createSelectorDrawable(
-                        isDarkBar ? 0x33FB7185 : 0x22E11D48,
+                        isDarkBar ? 0x3338BDF8 : 0x220284C7,
                         1,
                         dp(14)
                 );
@@ -2962,32 +2963,57 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                     }
                 }
 
-                // 2. Upgraded 5-bar fluid multi-color jewel equalizer wave aligned with song title
+                // 2. Pro 6-bar DJ Spectrum Console Equalizer with bass/mid/treble beat & floating peak-hold LED caps
                 final float eqCenterY = dp(29);
-                final float eqStartX = dp(44) + shiftX;
-                final float eqBarW = dpf2(2.6f);
-                final float eqGap = dpf2(1.9f);
-                final float eqMinH = dpf2(3.6f);
-                final float eqMaxH = dpf2(16.5f);
+                final float eqStartX = dp(43) + shiftX;
+                final float eqBarW = dpf2(2.35f);
+                final float eqGap = dpf2(1.45f);
+                final float eqMinH = dpf2(3.0f);
+                final float eqMaxH = dpf2(16.2f);
+                final float eqBaseY = eqCenterY + eqMaxH * 0.46f;
                 final float eqRadius = eqBarW * 0.5f;
-                final float[] freqs = {5.2f, 7.3f, 6.4f, 7.9f, 5.6f};
-                final float[] phases = {0.0f, 1.15f, 2.35f, 3.55f, 4.75f};
-                final float[] weights = {0.68f, 0.90f, 1.0f, 0.88f, 0.66f};
-                final int[] eqColors = {jewelSapphire, jewelCyan, jewelEmerald, jewelViolet, jewelRose};
-                for (int i = 0; i < 5; i++) {
-                    final float s1 = (float) Math.sin(tSec * freqs[i] + phases[i]);
-                    final float s2 = (float) Math.cos(tSec * (freqs[i] * 0.52f) + i * 0.9f);
-                    final float osc = Utilities.clamp01(0.5f + 0.5f * s1 * (0.68f + 0.32f * s2));
-                    final float resting = eqMinH * (0.85f + 0.45f * weights[i]);
-                    final float activeH = eqMinH + (eqMaxH - eqMinH) * osc * weights[i];
+                final float djKick = (float) Math.pow(0.5f + 0.5f * Math.sin(tSec * 8.4f), 2.4f);
+                final float djSnare = (float) Math.pow(0.5f + 0.5f * Math.sin(tSec * 4.2f + 1.57f), 2.0f);
+                final float[] freqs = {6.8f, 9.4f, 11.2f, 8.6f, 12.4f, 10.1f};
+                final float[] phases = {0.0f, 0.95f, 2.15f, 3.30f, 4.45f, 5.55f};
+                final float[] weights = {0.86f, 1.0f, 0.94f, 1.0f, 0.88f, 0.76f};
+                final int jewelAqua = isDarkBar ? 0xFF67E8F9 : 0xFF0EA5E9;
+                final int[] eqColors = {jewelSapphire, jewelCyan, jewelEmerald, jewelAqua, jewelViolet, jewelRose};
+                for (int i = 0; i < 6; i++) {
+                    final float s1 = 0.5f + 0.5f * (float) Math.sin(tSec * freqs[i] + phases[i]);
+                    final float s2 = 0.5f + 0.5f * (float) Math.cos(tSec * (freqs[i] * 0.57f) + i * 1.12f);
+                    final float bandBoost = (i <= 1) ? (0.45f * djKick) : ((i <= 3) ? (0.35f * djSnare) : (0.28f * s2));
+                    final float level = Utilities.clamp01((s1 * 0.62f + s2 * 0.24f + bandBoost) * weights[i]);
+                    final float resting = eqMinH * (0.85f + 0.35f * weights[i]);
+                    final float activeH = eqMinH + (eqMaxH - eqMinH) * level;
                     final float h = lerp(resting, activeH, audioEqSmoothLevel);
-                    final float bx = eqStartX + i * (eqBarW + eqGap);
-                    if (audioEqSmoothLevel > 0.05f) {
-                        audioPulsePaint.setColor(Theme.multAlpha(eqColors[i], 0.22f * audioEqSmoothLevel));
-                        canvas.drawRoundRect(bx - dpf2(1.0f), eqCenterY - h * 0.5f - dpf2(1.0f), bx + eqBarW + dpf2(1.0f), eqCenterY + h * 0.5f + dpf2(1.0f), eqRadius + dpf2(1.0f), eqRadius + dpf2(1.0f), audioPulsePaint);
+                    final float barTop = eqBaseY - h;
+
+                    // Floating DJ peak-hold LED cap with smooth gravity decay
+                    final float normPeak = h / eqMaxH;
+                    if (normPeak >= audioDjPeaks[i]) {
+                        audioDjPeaks[i] = normPeak;
+                    } else {
+                        audioDjPeaks[i] = Math.max(normPeak, audioDjPeaks[i] - dt * (isPlaying ? 1.05f : 2.2f));
                     }
-                    audioEqPaint.setColor(Theme.multAlpha(eqColors[i], 0.78f + 0.22f * audioEqSmoothLevel * (0.4f + 0.6f * osc)));
-                    canvas.drawRoundRect(bx, eqCenterY - h * 0.5f, bx + eqBarW, eqCenterY + h * 0.5f, eqRadius, eqRadius, audioEqPaint);
+
+                    final float bx = eqStartX + i * (eqBarW + eqGap);
+                    final int nextCol = eqColors[(i + 1) % 6];
+                    final int liveCol = ColorUtils.blendARGB(eqColors[i], nextCol, 0.28f * level);
+                    if (audioEqSmoothLevel > 0.05f) {
+                        audioPulsePaint.setColor(Theme.multAlpha(liveCol, (0.20f + 0.16f * level) * audioEqSmoothLevel));
+                        canvas.drawRoundRect(bx - dpf2(0.95f), barTop - dpf2(0.95f), bx + eqBarW + dpf2(0.95f), eqBaseY + dpf2(0.8f), eqRadius + dpf2(0.9f), eqRadius + dpf2(0.9f), audioPulsePaint);
+                    }
+                    audioEqPaint.setColor(Theme.multAlpha(liveCol, 0.82f + 0.18f * audioEqSmoothLevel));
+                    canvas.drawRoundRect(bx, barTop, bx + eqBarW, eqBaseY, eqRadius, eqRadius, audioEqPaint);
+
+                    // Draw glowing peak-hold DJ cap hovering above the bar
+                    if (audioEqSmoothLevel > 0.08f) {
+                        final float capY = eqBaseY - Math.max(h + dpf2(1.9f), audioDjPeaks[i] * eqMaxH + dpf2(1.4f));
+                        final float capH = dpf2(1.7f);
+                        audioDotPaint.setColor(Theme.multAlpha(ColorUtils.blendARGB(liveCol, Color.WHITE, 0.35f), 0.92f * audioEqSmoothLevel));
+                        canvas.drawRoundRect(bx, capY - capH, bx + eqBarW, capY, capH * 0.5f, capH * 0.5f, audioDotPaint);
+                    }
                 }
 
                 // 3. Top-center vibrant colorful live music timer (never black)
