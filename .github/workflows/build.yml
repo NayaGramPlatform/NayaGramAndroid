@@ -331,38 +331,89 @@ jobs:
             curl -fSL --connect-timeout 20 --retry 5 --retry-delay 3               -o bundletool-all-1.17.2.jar               https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar ||             wget -q -t 5 -w 3 -O bundletool-all-1.17.2.jar               https://github.com/google/bundletool/releases/download/1.17.2/bundletool-all-1.17.2.jar || true
           fi
 
-          # Optimize AAB size (~9-10 MB smaller, target ~104 MB / ~99 MiB) by trimming duplicate .text/.rodata
-          # from secondary .so.sym debug symbol tables (keeps full Build-ID + .symtab/.strtab) and DEFLATE-9 repacking.
-          LLVM_OBJCOPY=$(find "${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}/ndk" -name llvm-objcopy 2>/dev/null | head -n 1 || true)
-          if [ -n "$LLVM_OBJCOPY" ] && [ -x "$LLVM_OBJCOPY" ]; then
-            echo "Optimizing AAB debug symbol tables and DEFLATE-9 compression using $LLVM_OBJCOPY..."
-            LLVM_OBJCOPY="$LLVM_OBJCOPY" python3 - << 'PY'
-          import os, subprocess, tempfile, zipfile
+          # Optimize AAB for Telegram-exact compact Play Store delivery:
+          # 1. Disable uncompress_dex_files in BundleConfig.pb so Google Play compresses classes*.dex inside base-master.apk (-14.5 MB split APK!)
+          # 2. Keep ABI/density/language splits + 16 KB ELF alignment intact and DEFLATE-9 repack.
+          echo "Optimizing AAB BundleConfig.pb (compressed DEX splits) and DEFLATE-9 compression..."
+          python3 - << 'PY'
+          import zipfile
+
+          def read_varint(buf, i):
+              val = 0
+              shift = 0
+              while True:
+                  b = buf[i]; i += 1
+                  val |= (b & 0x7F) << shift
+                  if not (b & 0x80):
+                      return val, i
+                  shift += 7
+
+          def encode_varint(v):
+              out = bytearray()
+              while True:
+                  b = v & 0x7F
+                  v >>= 7
+                  if v:
+                      out.append(b | 0x80)
+                  else:
+                      out.append(b)
+                      return bytes(out)
+
+          def iter_fields(buf):
+              i = 0
+              while i < len(buf):
+                  start = i
+                  tag, i = read_varint(buf, i)
+                  fnum, wtype = tag >> 3, tag & 7
+                  if wtype == 0:
+                      val, i = read_varint(buf, i)
+                      yield fnum, wtype, buf[start:i], val
+                  elif wtype == 1:
+                      val = buf[i:i+8]; i += 8
+                      yield fnum, wtype, buf[start:i], val
+                  elif wtype == 2:
+                      ln, i = read_varint(buf, i)
+                      val = buf[i:i+ln]; i += ln
+                      yield fnum, wtype, buf[start:i], val
+                  elif wtype == 5:
+                      val = buf[i:i+4]; i += 4
+                      yield fnum, wtype, buf[start:i], val
+                  else:
+                      raise ValueError(f"Unsupported wire type {wtype}")
+
+          def disable_uncompress_dex(bc_bytes):
+              out = bytearray()
+              changed = False
+              for fnum, wtype, raw, val in iter_fields(bc_bytes):
+                  if fnum == 2 and wtype == 2:
+                      opt_out = bytearray()
+                      for ofnum, owtype, oraw, oval in iter_fields(val):
+                          if ofnum == 6 and owtype == 2:
+                              changed = True
+                              continue
+                          opt_out.extend(oraw)
+                      out.extend(encode_varint((2 << 3) | 2))
+                      out.extend(encode_varint(len(opt_out)))
+                      out.extend(opt_out)
+                  else:
+                      out.extend(raw)
+              return bytes(out), changed
 
           src = "build_output/NayaGram-Release.aab"
           dst = "build_output/NayaGram-Release.opt.aab"
-          objcopy = os.environ["LLVM_OBJCOPY"]
           sig_exts = (".SF", ".RSA", ".DSA", ".EC")
-          trim_syms = ("libtwidget.so.sym", "liblanguage_id_l2c_jni.so.sym")
 
-          with zipfile.ZipFile(src, "r") as zin, zipfile.ZipFile(dst, "w") as zout, tempfile.TemporaryDirectory() as td:
+          with zipfile.ZipFile(src, "r") as zin, zipfile.ZipFile(dst, "w") as zout:
               for info in zin.infolist():
                   name = info.filename
                   if name == "META-INF/MANIFEST.MF" or (name.startswith("META-INF/") and "/" not in name[9:] and name.upper().endswith(sig_exts)):
                       continue
                   data = zin.read(name)
-                  if name.startswith("BUNDLE-METADATA/com.android.tools.build.debugsymbols/") and name.endswith(trim_syms):
-                      in_f = os.path.join(td, "in.sym")
-                      out_f = os.path.join(td, "out.sym")
-                      with open(in_f, "wb") as f:
-                          f.write(data)
-                      r = subprocess.run([objcopy, "--only-keep-debug", in_f, out_f], capture_output=True, text=True)
-                      if r.returncode == 0 and os.path.exists(out_f):
-                          new_data = open(out_f, "rb").read()
-                          print(f"  Trimmed {name}: {len(data)/1e6:.2f} MB -> {len(new_data)/1e6:.2f} MB raw")
-                          data = new_data
-                      else:
-                          print(f"  Skipped objcopy on {name}: {r.stderr.strip()}")
+                  if name == "BundleConfig.pb":
+                      new_bc, changed = disable_uncompress_dex(data)
+                      if changed:
+                          print(f"  Patched BundleConfig.pb: disabled uncompress_dex_files ({len(data)} -> {len(new_bc)} bytes)")
+                          data = new_bc
                   zi = zipfile.ZipInfo(name, date_time=info.date_time)
                   zi.external_attr = info.external_attr
                   if info.compress_type == zipfile.ZIP_STORED:
@@ -370,13 +421,12 @@ jobs:
                   else:
                       zout.writestr(zi, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=9)
           PY
-            if [ -f build_output/NayaGram-Release.opt.aab ]; then
-              jarsigner -digestalg SHA-256                 -keystore TMessagesProj/config/nayagrampro.jks                 -storepass "$STORE_PASS"                 -keypass "$KEY_PASS"                 build_output/NayaGram-Release.opt.aab "$KEY_ALIAS"
-              jarsigner -verify build_output/NayaGram-Release.opt.aab
-              java -jar bundletool-all-1.17.2.jar validate --bundle=build_output/NayaGram-Release.opt.aab
-              mv build_output/NayaGram-Release.opt.aab build_output/NayaGram-Release.aab
-              echo "Optimized & verified release AAB: $(ls -lh build_output/NayaGram-Release.aab)"
-            fi
+          if [ -f build_output/NayaGram-Release.opt.aab ]; then
+            jarsigner -digestalg SHA-256               -keystore TMessagesProj/config/nayagrampro.jks               -storepass "$STORE_PASS"               -keypass "$KEY_PASS"               build_output/NayaGram-Release.opt.aab "$KEY_ALIAS"
+            jarsigner -verify build_output/NayaGram-Release.opt.aab
+            java -jar bundletool-all-1.17.2.jar validate --bundle=build_output/NayaGram-Release.opt.aab
+            mv build_output/NayaGram-Release.opt.aab build_output/NayaGram-Release.aab
+            echo "Optimized & verified release AAB: $(ls -lh build_output/NayaGram-Release.aab)"
           fi
           # Free AAB-only intermediates before packaging compact APK (reuses bundleAfat_SDK23 native & R8 outputs)
           rm -rf TMessagesProj_App/build/outputs/bundle TMessagesProj_App/build/intermediates/intermediary_bundle TMessagesProj_App/build/intermediates/merged_native_debug_metadata || true

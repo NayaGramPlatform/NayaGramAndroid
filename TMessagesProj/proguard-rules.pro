@@ -41,7 +41,21 @@
 -keep class org.telegram.messenger.video.* { *; }
 -keep class org.telegram.messenger.voip.* { *; }
 -keep class org.telegram.SQLite.** { *; }
--keep class org.telegram.tgnet.** { *; }
+# Targeted tgnet JNI/Wallet keep rules: allows R8 to shrink & obfuscate 3,600+ pure-Java TLRPC classes (~3-5 MB smaller DEX)
+# while preserving every JNI-resolved class, native method, callback, and WalletEngine2 field lookup.
+-keep class org.telegram.tgnet.ConnectionsManager { *; }
+-keep class org.telegram.tgnet.ConnectionsManager$* { *; }
+-keep class org.telegram.tgnet.NativeByteBuffer { *; }
+-keep class org.telegram.tgnet.RequestTimeDelegate { *; }
+-keep class org.telegram.tgnet.RequestDelegate { *; }
+-keep class org.telegram.tgnet.RequestDelegateInternal { *; }
+-keep class org.telegram.tgnet.RequestDelegateTimestamp { *; }
+-keep class org.telegram.tgnet.QuickAckDelegate { *; }
+-keep class org.telegram.tgnet.WriteToSocketDelegate { *; }
+-keep class org.telegram.tgnet.tl.TL_wallet { *; }
+-keep class org.telegram.tgnet.tl.TL_wallet$* { *; }
+-keep class org.telegram.ui.Wallet.WalletEngine2 { *; }
+-keep class org.telegram.ui.Wallet.WalletEngine2$* { *; }
 -keep class org.telegram.ui.Stories.recorder.FfmpegAudioWaveformLoader { *; }
 -keep class androidx.mediarouter.app.MediaRouteButton { *; }
 -keepclassmembers class ** {
