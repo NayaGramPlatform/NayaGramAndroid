@@ -2748,19 +2748,21 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         if (audioStyle) {
             final int bgColor = getThemedColor(Theme.key_inappPlayerBackground);
             final boolean isDarkBar = ColorUtils.calculateLuminance(bgColor) < 0.5;
-            final int iconTint = isDarkBar ? 0xFFBAE6FD : 0xFF334155;
+            final int iconTint = 0xFFFFFFFF;
             if (closeButtonFilter == null || closeButtonFilterColor != iconTint) {
                 closeButton.setColorFilter(closeButtonFilter = new PorterDuffColorFilter(closeButtonFilterColor = iconTint, PorterDuff.Mode.SRC_IN));
             }
             if (!styledCloseAudioMode || styledCloseBgColor != bgColor) {
                 styledCloseAudioMode = true;
                 styledCloseBgColor = bgColor;
-                final android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+                final android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                        isDarkBar ? new int[]{0xFF10B981, 0xFF059669} : new int[]{0xFF10B981, 0xFF047857}
+                );
                 pill.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-                pill.setColor(isDarkBar ? 0x2238BDF8 : 0x120284C7);
-                pill.setStroke(dp(1), isDarkBar ? 0x4438BDF8 : 0x280284C7);
+                pill.setStroke(dp(1.25f), isDarkBar ? 0xCCFFFFFF : 0xE6FFFFFF);
                 final android.graphics.drawable.Drawable ripple = Theme.createSelectorDrawable(
-                        isDarkBar ? 0x3338BDF8 : 0x220284C7,
+                        0x44FFFFFF,
                         1,
                         dp(14)
                 );
@@ -2780,8 +2782,24 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         }
     }
 
+    private boolean isTouchInsideAudioControl(View view, float x, float y, float pad) {
+        if (view == null || view.getVisibility() != VISIBLE || view.getWidth() <= 0 || view.getHeight() <= 0) {
+            return false;
+        }
+        final float vx = view.getX();
+        final float vy = view.getY();
+        return x >= vx - pad && x <= vx + view.getWidth() + pad
+                && y >= vy - pad && y <= vy + view.getHeight() + pad;
+    }
+
     private boolean isInMiniAudioSeekZone(float x, float y) {
         if (currentStyle != STYLE_AUDIO_PLAYER) {
+            return false;
+        }
+        // Never intercept taps intended for Play/Pause, Speed (1X), or Close (x) controls
+        if (isTouchInsideAudioControl(playButton, x, y, dp(6))
+                || isTouchInsideAudioControl(closeButton, x, y, dp(4))
+                || isTouchInsideAudioControl(playbackSpeedButton, x, y, dp(4))) {
             return false;
         }
         MessageObject playingMessageObject = MediaController.getInstance().getPlayingMessageObject();
@@ -2790,20 +2808,22 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         }
         final float barW = getMeasuredWidth();
         final float barH = getMeasuredHeight();
-        if (barW <= dp(40) || barH <= dp(20)) {
+        if (barW <= dp(80) || barH <= dp(20)) {
             return false;
         }
         final float left = dp(18);
         final float right = Math.max(left + dp(20), barW - dp(18));
-        if (x < left - dp(10) || x > right + dp(10)) {
+        final float safeLeft = Math.max(left, playButton != null ? (playButton.getX() + playButton.getWidth() + dp(4)) : dp(42));
+        final float safeRight = Math.min(right, closeButton != null ? (closeButton.getX() - dp(4)) : (barW - dp(42)));
+        if (x < safeLeft || x > safeRight) {
             return false;
         }
         final float curProgress = Utilities.clamp01(playingMessageObject.audioProgress);
         final float dotX = lerp(left, right, curProgress);
-        if (y >= barH - dp(16)) {
+        if (y >= barH - dp(11)) {
             return true;
         }
-        return y >= barH - dp(24) && Math.abs(x - dotX) <= dp(18);
+        return y >= barH - dp(18) && Math.abs(x - dotX) <= dp(16);
     }
 
     private float computeMiniAudioSeekProgress(float x) {
@@ -2963,6 +2983,36 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                     }
                 }
 
+                // 1b. Symmetrical Right-Side Emerald-Cyan breathing halo behind Green & White Close (x) button
+                if (closeButton != null && closeButton.getVisibility() == VISIBLE) {
+                    final float cCx = closeButton.getX() + closeButton.getWidth() * 0.5f;
+                    final float cCy = closeButton.getY() + closeButton.getHeight() * 0.5f;
+                    audioPulsePaint.setColor(Theme.multAlpha(jewelEmerald, 0.15f + 0.07f * audioEqSmoothLevel));
+                    canvas.drawCircle(cCx, cCy, dpf2(14.8f), audioPulsePaint);
+                    if (audioEqSmoothLevel > 0.02f) {
+                        final float rWave = 0.5f + 0.5f * (float) Math.sin(tSec * 4.4f + 1.57f);
+                        final int rHaloColor = ColorUtils.blendARGB(jewelEmerald, jewelCyan, rWave);
+                        audioPulsePaint.setColor(Theme.multAlpha(rHaloColor, (0.20f - 0.12f * rWave) * audioEqSmoothLevel));
+                        canvas.drawCircle(cCx, cCy, dpf2(14.5f + 5.0f * rWave), audioPulsePaint);
+                    }
+                }
+
+                // 1c. Symmetrical Left & Right glowing DJ neon side-edge aura bars
+                if (audioEqSmoothLevel > 0.02f && barW > dp(120)) {
+                    final float edgePulseL = 0.5f + 0.5f * (float) Math.sin(tSec * 5.8f);
+                    final float edgePulseR = 0.5f + 0.5f * (float) Math.sin(tSec * 5.8f + 2.1f);
+                    final float edgeHLeft = dpf2(10.0f + 9.0f * edgePulseL * audioEqSmoothLevel);
+                    final float edgeHRight = dpf2(10.0f + 9.0f * edgePulseR * audioEqSmoothLevel);
+                    final float edgeCy = barH * 0.5f;
+                    final float edgeW = dpf2(2.6f);
+                    final int leftEdgeCol = ColorUtils.blendARGB(jewelSapphire, jewelCyan, edgePulseL);
+                    final int rightEdgeCol = ColorUtils.blendARGB(jewelEmerald, jewelViolet, edgePulseR);
+                    audioPulsePaint.setColor(Theme.multAlpha(leftEdgeCol, (0.36f + 0.34f * edgePulseL) * audioEqSmoothLevel));
+                    canvas.drawRoundRect(dpf2(2.0f), edgeCy - edgeHLeft * 0.5f, dpf2(2.0f) + edgeW, edgeCy + edgeHLeft * 0.5f, edgeW * 0.5f, edgeW * 0.5f, audioPulsePaint);
+                    audioPulsePaint.setColor(Theme.multAlpha(rightEdgeCol, (0.36f + 0.34f * edgePulseR) * audioEqSmoothLevel));
+                    canvas.drawRoundRect(barW - dpf2(2.0f) - edgeW, edgeCy - edgeHRight * 0.5f, barW - dpf2(2.0f), edgeCy + edgeHRight * 0.5f, edgeW * 0.5f, edgeW * 0.5f, audioPulsePaint);
+                }
+
                 // 2. Pro 6-bar DJ Spectrum Console Equalizer with bass/mid/treble beat & floating peak-hold LED caps
                 final float eqCenterY = dp(29);
                 final float eqStartX = dp(43) + shiftX;
@@ -3013,6 +3063,33 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                         final float capH = dpf2(1.7f);
                         audioDotPaint.setColor(Theme.multAlpha(ColorUtils.blendARGB(liveCol, Color.WHITE, 0.35f), 0.92f * audioEqSmoothLevel));
                         canvas.drawRoundRect(bx, capY - capH, bx + eqBarW, capY, capH * 0.5f, capH * 0.5f, audioDotPaint);
+                    }
+                }
+
+                // 2b. Symmetrical Right-Side 4-bar mirrored DJ Spectrum Wave beside Speed/Close buttons
+                final float rightAnchorX = (playbackSpeedButton != null && playbackSpeedButton.getVisibility() == VISIBLE)
+                        ? playbackSpeedButton.getX() - dpf2(17.5f)
+                        : (closeButton != null && closeButton.getVisibility() == VISIBLE
+                                ? closeButton.getX() - dpf2(17.5f)
+                                : barW - dp(58));
+                if (rightAnchorX > eqStartX + dp(60) && audioEqSmoothLevel > 0.03f) {
+                    final float rBarW = dpf2(2.15f);
+                    final float rGap = dpf2(1.35f);
+                    final float rRadius = rBarW * 0.5f;
+                    for (int j = 0; j < 4; j++) {
+                        final int mirrorIdx = 5 - j;
+                        final float rs1 = 0.5f + 0.5f * (float) Math.sin(tSec * freqs[mirrorIdx] + phases[mirrorIdx] + 1.2f);
+                        final float rs2 = 0.5f + 0.5f * (float) Math.cos(tSec * (freqs[mirrorIdx] * 0.62f) + j * 1.1f);
+                        final float rBoost = (j >= 2) ? (0.42f * djKick) : (0.32f * djSnare);
+                        final float rLvl = Utilities.clamp01((rs1 * 0.60f + rs2 * 0.24f + rBoost) * weights[mirrorIdx]);
+                        final float rh = lerp(eqMinH, eqMinH + (eqMaxH * 0.88f - eqMinH) * rLvl, audioEqSmoothLevel);
+                        final float rTop = eqBaseY - rh;
+                        final float rbx = rightAnchorX + j * (rBarW + rGap);
+                        final int rCol = ColorUtils.blendARGB(eqColors[mirrorIdx], jewelEmerald, 0.30f * rLvl);
+                        audioPulsePaint.setColor(Theme.multAlpha(rCol, (0.18f + 0.14f * rLvl) * audioEqSmoothLevel));
+                        canvas.drawRoundRect(rbx - dpf2(0.8f), rTop - dpf2(0.8f), rbx + rBarW + dpf2(0.8f), eqBaseY + dpf2(0.6f), rRadius + dpf2(0.8f), rRadius + dpf2(0.8f), audioPulsePaint);
+                        audioEqPaint.setColor(Theme.multAlpha(rCol, 0.80f + 0.20f * audioEqSmoothLevel));
+                        canvas.drawRoundRect(rbx, rTop, rbx + rBarW, eqBaseY, rRadius, rRadius, audioEqPaint);
                     }
                 }
 

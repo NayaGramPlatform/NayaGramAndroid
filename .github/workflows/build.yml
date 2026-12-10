@@ -336,7 +336,7 @@ jobs:
           # 2. Keep ABI/density/language splits + 16 KB ELF alignment intact and DEFLATE-9 repack.
           echo "Optimizing AAB BundleConfig.pb (compressed DEX splits) and DEFLATE-9 compression..."
           python3 - << 'PY'
-          import zipfile
+          import glob, os, shutil, subprocess, tempfile, zipfile
 
           def read_varint(buf, i):
               val = 0
@@ -403,7 +403,14 @@ jobs:
           dst = "build_output/NayaGram-Release.opt.aab"
           sig_exts = (".SF", ".RSA", ".DSA", ".EC")
 
-          with zipfile.ZipFile(src, "r") as zin, zipfile.ZipFile(dst, "w") as zout:
+          ndk_candidates = [
+              os.path.join(os.environ.get("ANDROID_NDK_HOME", ""), "toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-objcopy"),
+              os.path.join(os.environ.get("ANDROID_NDK_ROOT", ""), "toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-objcopy"),
+          ] + sorted(glob.glob(os.path.join(os.environ.get("ANDROID_HOME", "/usr/local/lib/android/sdk"), "ndk/*/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-objcopy")), reverse=True)
+          llvm_objcopy = next((p for p in ndk_candidates if p and os.path.isfile(p)), shutil.which("llvm-objcopy"))
+          print(f"  Using llvm-objcopy for compact native .so.sym tables: {llvm_objcopy}")
+          sym_saved_bytes = 0
+          with tempfile.TemporaryDirectory() as sym_tmp, zipfile.ZipFile(src, "r") as zin, zipfile.ZipFile(dst, "w") as zout:
               for info in zin.infolist():
                   name = info.filename
                   if name == "META-INF/MANIFEST.MF" or (name.startswith("META-INF/") and "/" not in name[9:] and name.upper().endswith(sig_exts)):
@@ -414,6 +421,18 @@ jobs:
                       if changed:
                           print(f"  Patched BundleConfig.pb: disabled uncompress_dex_files ({len(data)} -> {len(new_bc)} bytes)")
                           data = new_bc
+                  elif llvm_objcopy and name.startswith("BUNDLE-METADATA/com.android.tools.build.debugsymbols/") and name.endswith(".sym"):
+                      in_p = os.path.join(sym_tmp, "in.sym")
+                      out_p = os.path.join(sym_tmp, "out.sym")
+                      with open(in_p, "wb") as f:
+                          f.write(data)
+                      rc = subprocess.run([llvm_objcopy, "--only-keep-debug", in_p, out_p], capture_output=True)
+                      if rc.returncode == 0 and os.path.isfile(out_p):
+                          opt_sym = open(out_p, "rb").read()
+                          if opt_sym.startswith(b"\x7fELF") and 0 < len(opt_sym) < len(data):
+                              sym_saved_bytes += (len(data) - len(opt_sym))
+                              print(f"  Compacted {name}: {len(data)/1024/1024:.2f} -> {len(opt_sym)/1024/1024:.2f} MB")
+                              data = opt_sym
                   zi = zipfile.ZipInfo(name, date_time=info.date_time)
                   zi.external_attr = info.external_attr
                   if info.compress_type == zipfile.ZIP_STORED:
