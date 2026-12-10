@@ -141,7 +141,7 @@ android {
             shrinkResources true
             multiDexEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
-            ndk.debugSymbolLevel = 'NONE'
+            ndk.debugSymbolLevel = 'SYMBOL_TABLE'
         }
 
         release {
@@ -154,7 +154,7 @@ android {
             shrinkResources true
             multiDexEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), '../TMessagesProj/proguard-rules.pro'
-            ndk.debugSymbolLevel = 'NONE'
+            ndk.debugSymbolLevel = 'SYMBOL_TABLE'
         }
     }
 

@@ -408,9 +408,6 @@ jobs:
                   name = info.filename
                   if name == "META-INF/MANIFEST.MF" or (name.startswith("META-INF/") and "/" not in name[9:] and name.upper().endswith(sig_exts)):
                       continue
-                  # Strip optional ~21 MB R8 proguard.map & debugsymbols metadata from AAB (never delivered to user phones)
-                  if name.startswith("BUNDLE-METADATA/com.android.tools.build.obfuscation/") or name.startswith("BUNDLE-METADATA/com.android.tools.build.debugsymbols/"):
-                      continue
                   data = zin.read(name)
                   if name == "BundleConfig.pb":
                       new_bc, changed = disable_uncompress_dex(data)
