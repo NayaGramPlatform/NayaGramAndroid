@@ -1016,14 +1016,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
         }
         // also runs on every theme frame (Theme.Colorable): recolor in place, allocate only when a color changed
         if (playbackSpeedButton != null) {
-            final android.graphics.drawable.Drawable background = playbackSpeedButton.getBackground();
-            if (background == null || background != lastSpeedButtonBackground) {
-                playbackSpeedButton.setBackground(lastSpeedButtonBackground = Theme.createSelectorDrawable(color & 0x19ffffff, 1, dp(14)));
-                lastSpeedButtonColor = color;
-            } else if (color != lastSpeedButtonColor) {
-                lastSpeedButtonColor = color;
-                Theme.setSelectorDrawableColor(background, color & 0x19ffffff, true);
-            }
+            applyStyledSpeedButton(currentStyle == STYLE_AUDIO_PLAYER, currentPlaybackSpeed, color);
         }
 
         if (playButton != null) {
@@ -1033,10 +1026,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
             }
         }
         if (closeButton != null) {
-            final int closeColor = getThemedColor(Theme.key_inappPlayerClose);
-            if (closeButtonFilter == null || closeColor != closeButtonFilterColor) {
-                closeButton.setColorFilter(closeButtonFilter = new PorterDuffColorFilter(closeButtonFilterColor = closeColor, PorterDuff.Mode.MULTIPLY));
-            }
+            applyStyledCloseButton(currentStyle == STYLE_AUDIO_PLAYER);
         }
         if (subtitleTextView != null) {
             for (int i = 0; i < 2; i++) {
@@ -1295,20 +1285,25 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 closeButton.setVisibility(GONE);
             } else if (style == STYLE_AUDIO_PLAYER) {
                 playButton.setLayoutParams(LayoutHelper.createFrame(38, 38, Gravity.TOP | Gravity.LEFT, 5, 6, 0, 0));
-                titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 28, Gravity.LEFT | Gravity.TOP, 67, 15, (isSideMenued ? 64 : 0) + 40, 0));
+                titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 28, Gravity.LEFT | Gravity.TOP, 67, 15, (isSideMenued ? 64 : 0) + 82, 0));
                 if (closeButton != null) {
-                    closeButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.RIGHT | Gravity.TOP, 0, 7, 4, 0));
+                    closeButton.setLayoutParams(LayoutHelper.createFrame(34, 34, Gravity.RIGHT | Gravity.TOP, 0, 8, 6, 0));
+                    applyStyledCloseButton(true);
                 }
                 createPlaybackSpeedButton();
                 if (playbackSpeedButton != null) {
-                    playbackSpeedButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.RIGHT, 0, 7, 36, 0));
+                    playbackSpeedButton.setLayoutParams(LayoutHelper.createFrame(36, 34, Gravity.TOP | Gravity.RIGHT, 0, 8, 41, 0));
                     playbackSpeedButton.setVisibility(VISIBLE);
                     playbackSpeedButton.setTag(1);
+                    final float spd = MediaController.getInstance().getPlaybackSpeed(isMusic);
+                    final int spdCol = getThemedColor(!equals(spd, 1.0f) ? Theme.key_featuredStickers_addButtonPressed : Theme.key_inappPlayerClose);
+                    applyStyledSpeedButton(true, spd, spdCol);
                 }
                 closeButton.setContentDescription(getString(R.string.AccDescrClosePlayer));
             } else {
                 if (closeButton != null) {
                     closeButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.RIGHT | Gravity.TOP, 0, 0, 4, 0));
+                    applyStyledCloseButton(false);
                 }
                 playButton.setLayoutParams(LayoutHelper.createFrame(36, 36, Gravity.TOP | Gravity.LEFT, 8, 0, 0, 0));
                 titleTextView.setLayoutParams(LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, 36, Gravity.LEFT | Gravity.TOP, 35 + 16, 0, (isSideMenued ? 64 : 0) + 36, 0));
@@ -2682,6 +2677,211 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
     private boolean audioTimerGradDark = false;
     private float audioEqSmoothLevel = 0f;
     private long audioLastFrameMs = 0L;
+    private boolean audioScrubbing = false;
+    private float audioScrubProgress = 0f;
+    private boolean styledCloseAudioMode = false;
+    private int styledCloseBgColor = 0;
+    private boolean styledSpeedAudioMode = false;
+    private int styledSpeedBgColor = 0;
+    private boolean styledSpeedBoosted = false;
+
+    private void applyStyledSpeedButton(boolean audioStyle, float currentPlaybackSpeed, int fallbackColor) {
+        if (playbackSpeedButton == null) {
+            return;
+        }
+        if (audioStyle) {
+            final int bgColor = getThemedColor(Theme.key_inappPlayerBackground);
+            final boolean isDarkBar = ColorUtils.calculateLuminance(bgColor) < 0.5;
+            final boolean boosted = !equals(currentPlaybackSpeed, 1.0f);
+            final int iconTint = boosted
+                    ? (isDarkBar ? 0xFF34D399 : 0xFF059669)
+                    : (isDarkBar ? 0xFF38BDF8 : 0xFF0284C7);
+            if (speedIcon != null) {
+                speedIcon.setColor(iconTint);
+            }
+            if (!styledSpeedAudioMode || styledSpeedBgColor != bgColor || styledSpeedBoosted != boosted) {
+                styledSpeedAudioMode = true;
+                styledSpeedBgColor = bgColor;
+                styledSpeedBoosted = boosted;
+                final android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+                pill.setShape(android.graphics.drawable.GradientDrawable.RECTANGLE);
+                pill.setCornerRadius(dp(11));
+                pill.setColor(boosted
+                        ? (isDarkBar ? 0x3010B981 : 0x1D10B981)
+                        : (isDarkBar ? 0x260EA5E9 : 0x160284C7));
+                pill.setStroke(dp(1), boosted
+                        ? (isDarkBar ? 0x6634D399 : 0x48059669)
+                        : (isDarkBar ? 0x5038BDF8 : 0x360284C7));
+                final android.graphics.drawable.Drawable ripple = Theme.createSelectorDrawable(
+                        boosted ? (isDarkBar ? 0x3334D399 : 0x22059669) : (isDarkBar ? 0x3338BDF8 : 0x220284C7),
+                        1,
+                        dp(13)
+                );
+                final android.graphics.drawable.LayerDrawable layers = new android.graphics.drawable.LayerDrawable(
+                        new android.graphics.drawable.Drawable[]{pill, ripple}
+                );
+                layers.setLayerInset(0, dp(2), dp(5), dp(2), dp(5));
+                playbackSpeedButton.setBackground(lastSpeedButtonBackground = layers);
+                lastSpeedButtonColor = iconTint;
+            }
+        } else {
+            styledSpeedAudioMode = false;
+            if (speedIcon != null) {
+                speedIcon.setColor(fallbackColor);
+            }
+            final android.graphics.drawable.Drawable background = playbackSpeedButton.getBackground();
+            if (background == null || background != lastSpeedButtonBackground) {
+                playbackSpeedButton.setBackground(lastSpeedButtonBackground = Theme.createSelectorDrawable(fallbackColor & 0x19ffffff, 1, dp(14)));
+                lastSpeedButtonColor = fallbackColor;
+            } else if (fallbackColor != lastSpeedButtonColor) {
+                lastSpeedButtonColor = fallbackColor;
+                Theme.setSelectorDrawableColor(background, fallbackColor & 0x19ffffff, true);
+            }
+        }
+    }
+
+    private void applyStyledCloseButton(boolean audioStyle) {
+        if (closeButton == null) {
+            return;
+        }
+        if (audioStyle) {
+            final int bgColor = getThemedColor(Theme.key_inappPlayerBackground);
+            final boolean isDarkBar = ColorUtils.calculateLuminance(bgColor) < 0.5;
+            final int iconTint = isDarkBar ? 0xFFFB7185 : 0xFFE11D48;
+            if (closeButtonFilter == null || closeButtonFilterColor != iconTint) {
+                closeButton.setColorFilter(closeButtonFilter = new PorterDuffColorFilter(closeButtonFilterColor = iconTint, PorterDuff.Mode.SRC_IN));
+            }
+            if (!styledCloseAudioMode || styledCloseBgColor != bgColor) {
+                styledCloseAudioMode = true;
+                styledCloseBgColor = bgColor;
+                final android.graphics.drawable.GradientDrawable pill = new android.graphics.drawable.GradientDrawable();
+                pill.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+                pill.setColor(isDarkBar ? 0x2DF43F5E : 0x18F43F5E);
+                pill.setStroke(dp(1), isDarkBar ? 0x55FB7185 : 0x38E11D48);
+                final android.graphics.drawable.Drawable ripple = Theme.createSelectorDrawable(
+                        isDarkBar ? 0x33FB7185 : 0x22E11D48,
+                        1,
+                        dp(14)
+                );
+                final android.graphics.drawable.LayerDrawable layers = new android.graphics.drawable.LayerDrawable(
+                        new android.graphics.drawable.Drawable[]{pill, ripple}
+                );
+                layers.setLayerInset(0, dp(3), dp(3), dp(3), dp(3));
+                closeButton.setBackground(layers);
+            }
+        } else {
+            styledCloseAudioMode = false;
+            int closeColor = getThemedColor(Theme.key_inappPlayerClose);
+            if (closeButtonFilter == null || closeColor != closeButtonFilterColor) {
+                closeButton.setColorFilter(closeButtonFilter = new PorterDuffColorFilter(closeButtonFilterColor = closeColor, PorterDuff.Mode.MULTIPLY));
+            }
+            closeButton.setBackground(Theme.createSelectorDrawable(closeColor & 0x19ffffff, 1, dp(14)));
+        }
+    }
+
+    private boolean isInMiniAudioSeekZone(float x, float y) {
+        if (currentStyle != STYLE_AUDIO_PLAYER) {
+            return false;
+        }
+        MessageObject playingMessageObject = MediaController.getInstance().getPlayingMessageObject();
+        if (playingMessageObject == null) {
+            return false;
+        }
+        final float barW = getMeasuredWidth();
+        final float barH = getMeasuredHeight();
+        if (barW <= dp(40) || barH <= dp(20)) {
+            return false;
+        }
+        final float left = dp(18);
+        final float right = Math.max(left + dp(20), barW - dp(18));
+        if (x < left - dp(10) || x > right + dp(10)) {
+            return false;
+        }
+        final float curProgress = Utilities.clamp01(playingMessageObject.audioProgress);
+        final float dotX = lerp(left, right, curProgress);
+        if (y >= barH - dp(16)) {
+            return true;
+        }
+        return y >= barH - dp(24) && Math.abs(x - dotX) <= dp(18);
+    }
+
+    private float computeMiniAudioSeekProgress(float x) {
+        final float left = dp(18);
+        final float right = Math.max(left + dp(20), getMeasuredWidth() - dp(18));
+        return Utilities.clamp01((x - left) / (right - left));
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent(MotionEvent ev) {
+        if (currentStyle == STYLE_AUDIO_PLAYER) {
+            final int action = ev.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN && isInMiniAudioSeekZone(ev.getX(), ev.getY())) {
+                audioScrubbing = true;
+                audioScrubProgress = computeMiniAudioSeekProgress(ev.getX());
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                try {
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                } catch (Exception ignore) {}
+                invalidate();
+                return true;
+            }
+            if (audioScrubbing && (action == MotionEvent.ACTION_MOVE || action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)) {
+                return true;
+            }
+        }
+        return super.onInterceptTouchEvent(ev);
+    }
+
+    @Override
+    public boolean onTouchEvent(MotionEvent ev) {
+        if (currentStyle == STYLE_AUDIO_PLAYER) {
+            final int action = ev.getActionMasked();
+            if (action == MotionEvent.ACTION_DOWN && isInMiniAudioSeekZone(ev.getX(), ev.getY())) {
+                audioScrubbing = true;
+                audioScrubProgress = computeMiniAudioSeekProgress(ev.getX());
+                if (getParent() != null) {
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                }
+                try {
+                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                } catch (Exception ignore) {}
+                invalidate();
+                return true;
+            }
+            if (audioScrubbing) {
+                if (action == MotionEvent.ACTION_MOVE) {
+                    audioScrubProgress = computeMiniAudioSeekProgress(ev.getX());
+                    invalidate();
+                    return true;
+                } else if (action == MotionEvent.ACTION_UP) {
+                    audioScrubProgress = computeMiniAudioSeekProgress(ev.getX());
+                    MessageObject playingMessageObject = MediaController.getInstance().getPlayingMessageObject();
+                    if (playingMessageObject != null) {
+                        MediaController.getInstance().seekToProgress(playingMessageObject, audioScrubProgress);
+                    }
+                    audioScrubbing = false;
+                    if (getParent() != null) {
+                        getParent().requestDisallowInterceptTouchEvent(false);
+                    }
+                    try {
+                        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP, HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                    } catch (Exception ignore) {}
+                    invalidate();
+                    return true;
+                } else if (action == MotionEvent.ACTION_CANCEL) {
+                    audioScrubbing = false;
+                    if (getParent() != null) {
+                        getParent().requestDisallowInterceptTouchEvent(false);
+                    }
+                    invalidate();
+                    return true;
+                }
+            }
+        }
+        return super.onTouchEvent(ev);
+    }
 
     private static String formatMiniMusicTimer(int totalSeconds) {
         if (totalSeconds < 0) {
@@ -2792,9 +2992,12 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
 
                 // 3. Top-center vibrant colorful live music timer (never black)
                 final int totalSec = Math.max(0, (int) Math.round(playingMessageObject.getDuration()));
-                final int elapsedSec = totalSec > 0
+                final int rawElapsedSec = totalSec > 0
                         ? Math.min(totalSec, Math.max(0, playingMessageObject.audioProgressSec))
                         : Math.max(0, playingMessageObject.audioProgressSec);
+                final int elapsedSec = (audioScrubbing && totalSec > 0)
+                        ? Math.min(totalSec, Math.max(0, Math.round(audioScrubProgress * totalSec)))
+                        : rawElapsedSec;
                 final String timerText = totalSec > 0
                         ? formatMiniMusicTimer(elapsedSec) + " / " + formatMiniMusicTimer(totalSec)
                         : formatMiniMusicTimer(elapsedSec);
@@ -2840,11 +3043,12 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                 final float inset = dp(18);
                 final float left = inset;
                 final float right = Math.max(left + dp(20), barW - inset);
-                final float progress = Utilities.clamp01(playingMessageObject.audioProgress);
+                final float progress = audioScrubbing ? audioScrubProgress : Utilities.clamp01(playingMessageObject.audioProgress);
                 final float p = lerp(left, right, progress);
-                final float bottom = barH - dpf2(2.8f);
-                final float top = bottom - dpf2(3.0f);
-                final float trackR = dpf2(1.5f);
+                final float trackH = dpf2(audioScrubbing ? 4.2f : 3.0f);
+                final float bottom = barH - dpf2(2.6f);
+                final float top = bottom - trackH;
+                final float trackR = trackH * 0.5f;
 
                 audioTrackPaint.setColor(Theme.multAlpha(jewelCyan, isDarkBar ? 0.18f : 0.14f));
                 canvas.drawRoundRect(left, top, right, bottom, trackR, trackR, audioTrackPaint);
@@ -2861,7 +3065,7 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                     );
                 }
                 progressPaint.setShader(audioProgressGrad);
-                if (p > left + dpf2(1)) {
+                if (p > left + dpf2(1) || audioScrubbing) {
                     canvas.drawRoundRect(left, top, p, bottom, trackR, trackR, progressPaint);
                     if (audioEqSmoothLevel > 0.05f && (p - left) > dp(24)) {
                         final float shimPhase = (tSec * 0.72f) % 1.0f;
@@ -2875,12 +3079,13 @@ public class FragmentContextView extends FrameLayout implements NotificationCent
                     final float dotPulse = 0.5f + 0.5f * (float) Math.sin(tSec * 4.8f);
                     final int dotOuter = ColorUtils.blendARGB(jewelViolet, jewelRose, dotPulse);
                     final int dotRing = ColorUtils.blendARGB(jewelRose, jewelEmerald, dotPulse * 0.55f);
-                    audioPulsePaint.setColor(Theme.multAlpha(dotOuter, 0.32f + 0.14f * audioEqSmoothLevel * dotPulse));
-                    canvas.drawCircle(p, dotY, dpf2(6.2f + 1.3f * dotPulse * audioEqSmoothLevel), audioPulsePaint);
+                    final float scrubBoost = audioScrubbing ? 1.38f : 1.0f;
+                    audioPulsePaint.setColor(Theme.multAlpha(dotOuter, (audioScrubbing ? 0.44f : 0.32f) + 0.14f * audioEqSmoothLevel * dotPulse));
+                    canvas.drawCircle(p, dotY, dpf2((6.2f + 1.3f * dotPulse * audioEqSmoothLevel) * scrubBoost), audioPulsePaint);
                     audioDotPaint.setColor(dotRing);
-                    canvas.drawCircle(p, dotY, dpf2(3.8f), audioDotPaint);
+                    canvas.drawCircle(p, dotY, dpf2(3.8f * scrubBoost), audioDotPaint);
                     audioDotPaint.setColor(Color.WHITE);
-                    canvas.drawCircle(p, dotY, dpf2(1.75f), audioDotPaint);
+                    canvas.drawCircle(p, dotY, dpf2(1.75f * scrubBoost), audioDotPaint);
                 }
                 progressPaint.setShader(null);
 
