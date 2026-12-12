@@ -384,19 +384,30 @@ jobs:
           def disable_uncompress_dex(bc_bytes):
               out = bytearray()
               changed = False
+              has_opt = False
+              # Explicitly encode Optimizations.uncompress_dex_files (field 3) { enabled (field 1) = false }
+              # Per Google bundletool BuildApksManager.java, omitting field 3 defaults to uncompressed DEX on API 29+ (+13.6 MB bloat!).
+              disabled_dex_field = encode_varint((3 << 3) | 2) + encode_varint(2) + b"\x08\x00"
               for fnum, wtype, raw, val in iter_fields(bc_bytes):
                   if fnum == 2 and wtype == 2:
+                      has_opt = True
                       opt_out = bytearray()
                       for ofnum, owtype, oraw, oval in iter_fields(val):
-                          if ofnum == 6 and owtype == 2:
-                              changed = True
+                          if ofnum == 3 and owtype == 2:
                               continue
                           opt_out.extend(oraw)
+                      opt_out.extend(disabled_dex_field)
+                      changed = True
                       out.extend(encode_varint((2 << 3) | 2))
                       out.extend(encode_varint(len(opt_out)))
                       out.extend(opt_out)
                   else:
                       out.extend(raw)
+              if not has_opt:
+                  out.extend(encode_varint((2 << 3) | 2))
+                  out.extend(encode_varint(len(disabled_dex_field)))
+                  out.extend(disabled_dex_field)
+                  changed = True
               return bytes(out), changed
 
           src = "build_output/NayaGram-Release.aab"
