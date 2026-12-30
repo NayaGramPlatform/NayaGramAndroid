@@ -1,5 +1,7 @@
 package org.nayagram.platform.auth;
 
+
+import org.telegram.tlgen.*;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
@@ -217,12 +219,12 @@ public class NGBotLoginHelper {
                     } else if (progress[0] != null) {
                         try { progress[0].dismiss(); } catch (Exception ignored) {}
                     }
-                    if (error == null && response instanceof TLRPC.TL_auth_authorization) {
+                    if (error == null && response instanceof TLGen_auth_Authorization_authorization) {
                         FileLog.d("NGBotLoginHelper: Bot login succeeded for " + NGBotSessionManager.maskToken(token));
                         if (fragment instanceof LoginActivity) {
-                            ((LoginActivity) fragment).handleBotAuthSuccess((TLRPC.TL_auth_authorization) response, token);
+                            ((LoginActivity) fragment).handleBotAuthSuccess((TLGen_auth_Authorization_authorization) response, token);
                         } else {
-                            handleBotAuthSuccessDirect(currentAccount, (TLRPC.TL_auth_authorization) response, token);
+                            handleBotAuthSuccessDirect(currentAccount, (TLGen_auth_Authorization_authorization) response, token);
                         }
                     } else {
                         String rawErr = error != null ? error.text : "null response";
@@ -239,7 +241,7 @@ public class NGBotLoginHelper {
         );
     }
 
-    public static void handleBotAuthSuccessDirect(int currentAccount, TLRPC.TL_auth_authorization res, String token) {
+    public static void handleBotAuthSuccessDirect(int currentAccount, TLGen_auth_Authorization_authorization res, String token) {
         if (res == null || res.user == null) return;
         MessagesController.getInstance(currentAccount).cleanup();
         ConnectionsManager.getInstance(currentAccount).setUserId(res.user.id);
@@ -248,7 +250,7 @@ public class NGBotLoginHelper {
         UserConfig.getInstance(currentAccount).setCurrentUser(res.user);
         UserConfig.getInstance(currentAccount).saveConfig(true);
         MessagesStorage.getInstance(currentAccount).cleanup(true);
-        java.util.ArrayList<TLRPC.User> users = new java.util.ArrayList<>();
+        java.util.ArrayList<TLGen_User> users = new java.util.ArrayList<>();
         users.add(res.user);
         MessagesStorage.getInstance(currentAccount).putUsersAndChats(users, null, true, true);
         MessagesController.getInstance(currentAccount).putUser(res.user, false);
@@ -272,7 +274,7 @@ public class NGBotLoginHelper {
      * Seeds a local Saved Messages guide thread for Bot sessions so the chat list is not blank
      * and the full Chat UI (Composer, Floating Formatting Bar, Voice Changer, Themes, Hub) can be inspected.
      */
-    public static void seedBotWelcomeWorkspace(int currentAccount, TLRPC.User botUser) {
+    public static void seedBotWelcomeWorkspace(int currentAccount, TLGen_User botUser) {
         if (botUser == null || !botUser.bot || botUser.id == 0) {
             return;
         }
@@ -283,9 +285,9 @@ public class NGBotLoginHelper {
             TLRPC.TL_message m1 = new TLRPC.TL_message();
             m1.id = 1;
             m1.dialog_id = botUser.id;
-            m1.peer_id = new TLRPC.TL_peerUser();
+            m1.peer_id = new TLGen_Peer_peerUser();
             m1.peer_id.user_id = botUser.id;
-            m1.from_id = new TLRPC.TL_peerUser();
+            m1.from_id = new TLGen_Peer_peerUser();
             m1.from_id.user_id = botUser.id;
             m1.date = now - 2;
             m1.out = false;
@@ -296,9 +298,9 @@ public class NGBotLoginHelper {
             TLRPC.TL_message m2 = new TLRPC.TL_message();
             m2.id = 2;
             m2.dialog_id = botUser.id;
-            m2.peer_id = new TLRPC.TL_peerUser();
+            m2.peer_id = new TLGen_Peer_peerUser();
             m2.peer_id.user_id = botUser.id;
-            m2.from_id = new TLRPC.TL_peerUser();
+            m2.from_id = new TLGen_Peer_peerUser();
             m2.from_id.user_id = botUser.id;
             m2.date = now;
             m2.out = false;
@@ -306,9 +308,9 @@ public class NGBotLoginHelper {
             m2.media = new TLRPC.TL_messageMediaEmpty();
             m2.message = "Telegram Bot API Note: Bot accounts can reply to any user who sends /start to " + handle + ". Per Telegram MTProto limits, VoIP Audio/Video calls and initiating unsolicited DMs require a phone-verified user account.";
 
-            TLRPC.TL_dialog dialog = new TLRPC.TL_dialog();
+            TLGen_Dialog_dialog dialog = new TLGen_Dialog_dialog();
             dialog.id = botUser.id;
-            dialog.peer = new TLRPC.TL_peerUser();
+            dialog.peer = new TLGen_Peer_peerUser();
             dialog.peer.user_id = botUser.id;
             dialog.top_message = m2.id;
             dialog.last_message_date = m2.date;
@@ -319,7 +321,7 @@ public class NGBotLoginHelper {
             dialog.pinnedNum = 1;
             dialog.folder_id = 0;
 
-            TLRPC.TL_messages_dialogs dialogsRes = new TLRPC.TL_messages_dialogs();
+            TLGen_messages_Dialogs_dialogs dialogsRes = new TLGen_messages_Dialogs_dialogs();
             dialogsRes.dialogs.add(dialog);
             dialogsRes.messages.add(m2);
             dialogsRes.users.add(botUser);

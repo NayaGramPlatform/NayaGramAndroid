@@ -5,13 +5,13 @@ import org.telegram.tgnet.NativeByteBuffer;
 import org.telegram.tgnet.OutputSerializedData;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_iv;
+import org.telegram.tlgen.*;
 
 public class MessageCustomParamsHelper {
 
     private static boolean isCommentEncryptionPreparing(TLRPC.Message message) {
-        return message.action instanceof TLRPC.TL_messageActionGramTransfer
-                && ((TLRPC.TL_messageActionGramTransfer) message.action).comment_encrypted_preparing;
+        return message.action instanceof TLGen_MessageAction_messageActionGramTransfer
+                && ((TLGen_MessageAction_messageActionGramTransfer) message.action).comment_encrypted_preparing;
     }
 
     public static boolean isEmpty(TLRPC.Message message) {
@@ -31,8 +31,10 @@ public class MessageCustomParamsHelper {
             message.voiceTranscriptionId == 0 &&
             !message.voiceTranscriptionLocal &&
             message.voiceTranscriptionWords == null &&
+            !message.voiceTranscriptionExpanded &&
             !message.premiumEffectWasPlayed &&
             message.originalLanguage == null &&
+            message.videoSpeechLanguage == null &&
             message.translatedToLanguage == null &&
             message.translatedPoll == null &&
             message.translatedText == null &&
@@ -51,8 +53,10 @@ public class MessageCustomParamsHelper {
         toMessage.voiceTranscriptionId = fromMessage.voiceTranscriptionId;
         toMessage.voiceTranscriptionLocal = fromMessage.voiceTranscriptionLocal;
         toMessage.voiceTranscriptionWords = fromMessage.voiceTranscriptionWords;
+        toMessage.voiceTranscriptionExpanded = fromMessage.voiceTranscriptionExpanded;
         toMessage.premiumEffectWasPlayed = fromMessage.premiumEffectWasPlayed;
         toMessage.originalLanguage = fromMessage.originalLanguage;
+        toMessage.videoSpeechLanguage = fromMessage.videoSpeechLanguage;
         toMessage.translatedToLanguage = fromMessage.translatedToLanguage;
         toMessage.translatedPoll = fromMessage.translatedPoll;
         toMessage.translatedText = fromMessage.translatedText;
@@ -129,7 +133,9 @@ public class MessageCustomParamsHelper {
             flags = setFlag(flags, FLAG_14, isCommentEncryptionPreparing(message));
             flags = setFlag(flags, FLAG_15, message.voiceTranscriptionLocal);
             flags = setFlag(flags, FLAG_16, message.voiceTranscriptionWords != null);
-            flags = setFlag(flags, FLAG_17, message.isAntiDeleted);
+            flags = setFlag(flags, FLAG_17, message.voiceTranscriptionExpanded);
+            flags = setFlag(flags, FLAG_18, message.videoSpeechLanguage != null);
+            flags = setFlag(flags, FLAG_19, message.isAntiDeleted);
         }
 
         @Override
@@ -188,17 +194,20 @@ public class MessageCustomParamsHelper {
                     stream.writeInt32(w);
                 }
             }
+            if (hasFlag(flags, FLAG_18)) {
+                stream.writeString(message.videoSpeechLanguage);
+            }
         }
 
         @Override
         public void readParams(InputSerializedData stream, boolean exception) {
             flags = stream.readInt32(true);
-            if (message.action instanceof TLRPC.TL_messageActionGramTransfer) {
-                final TLRPC.TL_messageActionGramTransfer action = (TLRPC.TL_messageActionGramTransfer) message.action;
+            if (message.action instanceof TLGen_MessageAction_messageActionGramTransfer) {
+                final TLGen_MessageAction_messageActionGramTransfer action = (TLGen_MessageAction_messageActionGramTransfer) message.action;
                 // An update may carry ciphertext while storage still has the old local params.
                 action.comment_encrypted_preparing = !action.comment_encrypted && hasFlag(flags, FLAG_14);
             }
-            message.isAntiDeleted = hasFlag(flags, FLAG_17);
+            message.isAntiDeleted = hasFlag(flags, FLAG_19);
             if ((flags & 1) != 0) {
                 message.voiceTranscription = stream.readString(exception);
             }
@@ -242,9 +251,10 @@ public class MessageCustomParamsHelper {
                 message.translatedSummaryLanguage = stream.readString(exception);
             }
             if (hasFlag(flags, FLAG_13)) {
-                message.translatedRichMessage = TL_iv.RichMessage.TLdeserialize(stream, stream.readInt32(exception), exception);
+                message.translatedRichMessage = TLGen_RichMessage.TLdeserialize(stream, stream.readInt32(exception), exception);
             }
             message.voiceTranscriptionLocal = hasFlag(flags, FLAG_15);
+            message.voiceTranscriptionExpanded = hasFlag(flags, FLAG_17);
             if (hasFlag(flags, FLAG_16)) {
                 final int n = stream.readInt32(exception);
                 message.voiceTranscriptionWords = new int[n];
@@ -254,6 +264,7 @@ public class MessageCustomParamsHelper {
             } else {
                 message.voiceTranscriptionWords = null;
             }
+            message.videoSpeechLanguage = hasFlag(flags, FLAG_18) ? stream.readString(exception) : null;
         }
 
     }

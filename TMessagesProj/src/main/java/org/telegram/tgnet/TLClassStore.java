@@ -11,6 +11,7 @@ package org.telegram.tgnet;
 import android.util.SparseArray;
 
 import org.telegram.messenger.FileLog;
+import org.telegram.tlgen.*;
 
 public class TLClassStore {
     private interface TLObjectFactory {
@@ -34,15 +35,15 @@ public class TLClassStore {
         classStore.put(TLRPC.TL_message_secret_layer72.constructor, TLRPC.TL_message_secret_layer72::new);
         classStore.put(TLRPC.TL_message_secret_old.constructor, TLRPC.TL_message_secret_old::new);
         classStore.put(TLRPC.TL_messageEncryptedAction.constructor, TLRPC.TL_messageEncryptedAction::new);
-        classStore.put(TLRPC.TL_null.constructor, TLRPC.TL_null::new);
+        classStore.put(TLGen_Null.constructor, TLGen_Null::new);
 
-        classStore.put(TLRPC.TL_updateShortChatMessage.constructor, TLRPC.TL_updateShortChatMessage::new);
-        classStore.put(TLRPC.TL_updates.constructor, TLRPC.TL_updates::new);
-        classStore.put(TLRPC.TL_updateShortMessage.constructor, TLRPC.TL_updateShortMessage::new);
-        classStore.put(TLRPC.TL_updateShort.constructor, TLRPC.TL_updateShort::new);
-        classStore.put(TLRPC.TL_updatesCombined.constructor, TLRPC.TL_updatesCombined::new);
-        classStore.put(TLRPC.TL_updateShortSentMessage.constructor, TLRPC.TL_updateShortSentMessage::new);
-        classStore.put(TLRPC.TL_updatesTooLong.constructor, TLRPC.TL_updatesTooLong::new);
+        classStore.put(TLGen_Updates_updateShortChatMessage.constructor, TLGen_Updates_updateShortChatMessage::new);
+        classStore.put(TLGen_Updates_updates.constructor, TLGen_Updates_updates::new);
+        classStore.put(TLGen_Updates_updateShortMessage.constructor, TLGen_Updates_updateShortMessage::new);
+        classStore.put(TLGen_Updates_updateShort.constructor, TLGen_Updates_updateShort::new);
+        classStore.put(TLGen_Updates_updatesCombined.constructor, TLGen_Updates_updatesCombined::new);
+        classStore.put(TLGen_Updates_updateShortSentMessage.constructor, TLGen_Updates_updateShortSentMessage::new);
+        classStore.put(TLGen_Updates_updatesTooLong.constructor, TLGen_Updates_updatesTooLong::new);
     }
 
     static TLClassStore store = null;

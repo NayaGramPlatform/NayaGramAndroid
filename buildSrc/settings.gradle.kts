@@ -9,3 +9,6 @@ pluginManagement {
         maven { url = uri("https://maven.aliyun.com/repository/public") }
     }
 }
+
+// Allows building/running buildSrc on its own: ./gradlew -p buildSrc tlgenDev
+rootProject.name = "buildSrc"

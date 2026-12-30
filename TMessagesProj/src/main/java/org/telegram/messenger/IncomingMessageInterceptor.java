@@ -1,5 +1,7 @@
 package org.telegram.messenger;
 
+
+import org.telegram.tlgen.*;
 import android.content.Context;
 import android.os.PowerManager;
 import android.os.SystemClock;
@@ -24,7 +26,7 @@ import java.util.regex.Pattern;
  * - Supports rich formatted text, hyperlinks, and attached media (Photo, Video, Voice Note, Audio, File).
  * - Works reliably online and offline/backgrounded (via FCM Push or background MTProto updates) using
  *   a reference-counted background job latch and WakeLock until Telegram acknowledges the reply.
- * - Preserves the user's offline / last-seen timestamp via background=true and TL_account.updateStatus(offline=true).
+ * - Preserves the user's offline / last-seen timestamp via background=true and TLMethod_account_updateStatus(offline=true).
  */
 public class IncomingMessageInterceptor {
 
@@ -272,10 +274,10 @@ public class IncomingMessageInterceptor {
 
         // HARD 1-ON-1 PRIVATE HUMAN INBOX CHECK:
         // Reject all groups, supergroups, broadcast channels, discussion threads, bots & system accounts.
-        if (owner.peer_id != null && !(owner.peer_id instanceof TLRPC.TL_peerUser)) {
+        if (owner.peer_id != null && !(owner.peer_id instanceof TLGen_Peer_peerUser)) {
             return;
         }
-        if (owner.from_id != null && !(owner.from_id instanceof TLRPC.TL_peerUser)) {
+        if (owner.from_id != null && !(owner.from_id instanceof TLGen_Peer_peerUser)) {
             return;
         }
         final long dialogId = messageObject.getDialogId();
@@ -342,10 +344,10 @@ public class IncomingMessageInterceptor {
                 }
 
                 // Resolve private 1-on-1 human user peer so SendMessagesHelper has a valid access_hash
-                TLRPC.User user = MessagesController.getInstance(accountId).getUser(dialogId);
+                TLGen_User user = MessagesController.getInstance(accountId).getUser(dialogId);
                 if (user == null || user.min || (user.access_hash == 0 && !user.self && user.fromMessageDialogId == 0)) {
                     try {
-                        TLRPC.User dbUser = MessagesStorage.getInstance(accountId).getUserSync(dialogId);
+                        TLGen_User dbUser = MessagesStorage.getInstance(accountId).getUserSync(dialogId);
                         if (dbUser != null && !dbUser.min && (dbUser.access_hash != 0 || dbUser.self)) {
                             MessagesController.getInstance(accountId).putUser(dbUser, false);
                             user = dbUser;
@@ -683,7 +685,7 @@ public class IncomingMessageInterceptor {
         try {
             ConnectionsManager cm = ConnectionsManager.getInstance(accountId);
             cm.keepNetworkAliveInBackground();
-            org.telegram.tgnet.tl.TL_account.updateStatus req = new org.telegram.tgnet.tl.TL_account.updateStatus();
+            TLMethod_account_updateStatus req = new TLMethod_account_updateStatus();
             req.offline = true;
             cm.sendRequest(req, (response, error) -> {
                 try {

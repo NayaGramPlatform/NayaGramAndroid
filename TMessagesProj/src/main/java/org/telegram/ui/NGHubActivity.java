@@ -1,5 +1,7 @@
 package org.telegram.ui;
 
+
+import org.telegram.tlgen.*;
 import org.telegram.messenger.BuildVars;
 import org.telegram.ui.Stories.recorder.StoryRecorder;
 import org.telegram.messenger.FileLog;
@@ -111,7 +113,7 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
     private final SparseBooleanArray allChatsInFlightForAccount = new SparseBooleanArray();
     private final SparseBooleanArray adminedChatsLoadedForAccount = new SparseBooleanArray();
     private final SparseBooleanArray adminedChatsInFlightForAccount = new SparseBooleanArray();
-    private final HashMap<Integer, HashMap<Long, TLRPC.Chat>> extraChatsByAccount = new HashMap<>();
+    private final HashMap<Integer, HashMap<Long, TLGen_Chat>> extraChatsByAccount = new HashMap<>();
 
     public NGHubActivity() {
         super();
@@ -183,21 +185,21 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
         }
         if (!allChatsLoadedForAccount.get(targetAccount) && !allChatsInFlightForAccount.get(targetAccount)) {
             allChatsInFlightForAccount.put(targetAccount, true);
-            TLRPC.TL_messages_getAllChats req = new TLRPC.TL_messages_getAllChats();
+            GetAllChatsRequest req = new GetAllChatsRequest();
             req.except_ids = new ArrayList<>();
             ConnectionsManager.getInstance(targetAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 allChatsInFlightForAccount.put(targetAccount, false);
-                if (response instanceof TLRPC.messages_Chats) {
-                    TLRPC.messages_Chats res = (TLRPC.messages_Chats) response;
+                if (response instanceof TLGen_messages_Chats) {
+                    TLGen_messages_Chats res = (TLGen_messages_Chats) response;
                     allChatsLoadedForAccount.put(targetAccount, true);
                     if (res.chats != null && !res.chats.isEmpty()) {
                         MessagesController.getInstance(targetAccount).putChats(res.chats, false);
-                        HashMap<Long, TLRPC.Chat> map = extraChatsByAccount.get(targetAccount);
+                        HashMap<Long, TLGen_Chat> map = extraChatsByAccount.get(targetAccount);
                         if (map == null) {
                             map = new HashMap<>();
                             extraChatsByAccount.put(targetAccount, map);
                         }
-                        for (TLRPC.Chat c : res.chats) {
+                        for (TLGen_Chat c : res.chats) {
                             if (c != null && !ChatObject.isNotInChat(c) && !c.min) {
                                 map.put(c.id, c);
                             }
@@ -211,21 +213,21 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
         }
         if (!adminedChatsLoadedForAccount.get(targetAccount) && !adminedChatsInFlightForAccount.get(targetAccount)) {
             adminedChatsInFlightForAccount.put(targetAccount, true);
-            TLRPC.TL_channels_getAdminedPublicChannels req = new TLRPC.TL_channels_getAdminedPublicChannels();
+            TLMethod_channels_getAdminedPublicChannels req = new TLMethod_channels_getAdminedPublicChannels();
             req.for_community_peer = false;
             ConnectionsManager.getInstance(targetAccount).sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
                 adminedChatsInFlightForAccount.put(targetAccount, false);
-                if (response instanceof TLRPC.messages_Chats) {
-                    TLRPC.messages_Chats res = (TLRPC.messages_Chats) response;
+                if (response instanceof TLGen_messages_Chats) {
+                    TLGen_messages_Chats res = (TLGen_messages_Chats) response;
                     adminedChatsLoadedForAccount.put(targetAccount, true);
                     if (res.chats != null && !res.chats.isEmpty()) {
                         MessagesController.getInstance(targetAccount).putChats(res.chats, false);
-                        HashMap<Long, TLRPC.Chat> map = extraChatsByAccount.get(targetAccount);
+                        HashMap<Long, TLGen_Chat> map = extraChatsByAccount.get(targetAccount);
                         if (map == null) {
                             map = new HashMap<>();
                             extraChatsByAccount.put(targetAccount, map);
                         }
-                        for (TLRPC.Chat c : res.chats) {
+                        for (TLGen_Chat c : res.chats) {
                             if (c != null && c.creator && !ChatObject.isNotInChat(c)) {
                                 map.put(c.id, c);
                             }
@@ -509,7 +511,7 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
 
     private void updateAccountCard() {
         if (accountAvatar == null || accountNameView == null || accountSubView == null) return;
-        TLRPC.User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
+        TLGen_User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
         AvatarDrawable avatarDrawable = new AvatarDrawable();
         avatarDrawable.setInfo(currentAccount, currentUser);
         accountAvatar.getImageReceiver().setCurrentAccount(currentAccount);
@@ -537,7 +539,7 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
         cardDrawable.setStroke(AndroidUtilities.dp(1), isDark ? 0x2E38BDF8 : 0x180284C7);
         card.setBackground(cardDrawable);
 
-        TLRPC.User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
+        TLGen_User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
         AvatarDrawable avatarDrawable = new AvatarDrawable();
         avatarDrawable.setInfo(currentAccount, currentUser);
         accountAvatar = new BackupImageView(context);
@@ -633,7 +635,7 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (!org.nayagram.platform.security.NGHiddenAccounts.isListed(a)) continue;
             final int accountIndex = a;
-            TLRPC.User user = UserConfig.getInstance(a).getCurrentUser();
+            TLGen_User user = UserConfig.getInstance(a).getCurrentUser();
 
             LinearLayout row = new LinearLayout(context);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -956,7 +958,7 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
     }
 
     private void openProfile() {
-        TLRPC.User me = UserConfig.getInstance(currentAccount).getCurrentUser();
+        TLGen_User me = UserConfig.getInstance(currentAccount).getCurrentUser();
         if (me == null) return;
         Bundle args = new Bundle();
         args.putLong("user_id", me.id);
@@ -1344,30 +1346,30 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
         }
 
         MessagesController controller = MessagesController.getInstance(currentAccount);
-        ArrayList<TLRPC.Dialog> dialogs = new ArrayList<>();
+        ArrayList<TLGen_Dialog> dialogs = new ArrayList<>();
         HashSet<Long> mergedDialogIds = new HashSet<>();
-        ArrayList<TLRPC.Dialog> allDialogs = controller.getAllDialogs();
+        ArrayList<TLGen_Dialog> allDialogs = controller.getAllDialogs();
         if (allDialogs != null) {
             for (int i = 0, n = allDialogs.size(); i < n; i++) {
-                TLRPC.Dialog d = allDialogs.get(i);
+                TLGen_Dialog d = allDialogs.get(i);
                 if (d != null && mergedDialogIds.add(d.id)) {
                     dialogs.add(d);
                 }
             }
         }
-        ArrayList<TLRPC.Dialog> mainDialogs = controller.getDialogs(0);
+        ArrayList<TLGen_Dialog> mainDialogs = controller.getDialogs(0);
         if (mainDialogs != null) {
             for (int i = 0, n = mainDialogs.size(); i < n; i++) {
-                TLRPC.Dialog d = mainDialogs.get(i);
+                TLGen_Dialog d = mainDialogs.get(i);
                 if (d != null && mergedDialogIds.add(d.id)) {
                     dialogs.add(d);
                 }
             }
         }
-        ArrayList<TLRPC.Dialog> archiveDialogs = controller.getDialogs(1);
+        ArrayList<TLGen_Dialog> archiveDialogs = controller.getDialogs(1);
         if (archiveDialogs != null) {
             for (int i = 0, n = archiveDialogs.size(); i < n; i++) {
-                TLRPC.Dialog d = archiveDialogs.get(i);
+                TLGen_Dialog d = archiveDialogs.get(i);
                 if (d != null && mergedDialogIds.add(d.id)) {
                     dialogs.add(d);
                 }
@@ -1383,13 +1385,13 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
                 ? "" : searchField.getText().toString().trim().toLowerCase(Locale.ROOT);
 
         for (int i = 0, n = dialogs.size(); i < n; i++) {
-            TLRPC.Dialog dialog = dialogs.get(i);
+            TLGen_Dialog dialog = dialogs.get(i);
             if (dialog == null || DialogObject.isEncryptedDialog(dialog.id)) continue;
-            TLRPC.Chat chat = null;
-            TLRPC.User user = null;
+            TLGen_Chat chat = null;
+            TLGen_User user = null;
             int type;
-            if (dialog instanceof TLRPC.TL_dialogCommunity) {
-                chat = controller.getChat(((TLRPC.TL_dialogCommunity) dialog).community_id);
+            if (dialog instanceof TLGen_Dialog_dialogCommunity) {
+                chat = controller.getChat(((TLGen_Dialog_dialogCommunity) dialog).community_id);
                 if (chat == null || ChatObject.isNotInChat(chat) || chat.min) continue;
                 seenCommunityIds.add(chat.id);
                 type = SECTION_COMMUNITIES;
@@ -1437,9 +1439,9 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
         // Only merge extraChats from getAdminedPublicChannels / getAllChats when looking at My Created (owned == true),
         // so Joined Channels & Joined Groups strictly reflect the user's actual joined dialog list!
         if (mineOnly) {
-            HashMap<Long, TLRPC.Chat> fetchedMap = extraChatsByAccount.get(currentAccount);
+            HashMap<Long, TLGen_Chat> fetchedMap = extraChatsByAccount.get(currentAccount);
             if (fetchedMap != null && !fetchedMap.isEmpty()) {
-                for (TLRPC.Chat chat : fetchedMap.values()) {
+                for (TLGen_Chat chat : fetchedMap.values()) {
                     if (chat == null || !chat.creator || ChatObject.isNotInChat(chat) || chat.migrated_to != null) continue;
                     if (seenChatIds.contains(chat.id) || seenCommunityIds.contains(chat.id)) continue;
                     seenChatIds.add(chat.id);
@@ -1494,7 +1496,7 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
         }
     }
 
-    private String buildChatFallbackPreview(TLRPC.Chat chat, boolean isChannel) {
+    private String buildChatFallbackPreview(TLGen_Chat chat, boolean isChannel) {
         if (chat == null) return "No recent messages";
         return isChannel ? "Tap to open channel" : "Tap to open group";
     }
@@ -1530,7 +1532,7 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
         }
     }
 
-    private void addDialogRow(TLRPC.Dialog dialog, TLRPC.Chat chat, TLRPC.User user, String titleText, String previewText, MessageObject lastMessage) {
+    private void addDialogRow(TLGen_Dialog dialog, TLGen_Chat chat, TLGen_User user, String titleText, String previewText, MessageObject lastMessage) {
         Context context = getContext();
         if (context == null || activeRows == null) return;
         boolean isDark = Theme.isCurrentThemeDark();
@@ -1791,5 +1793,21 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
 
     private LinearLayout.LayoutParams weight() {
         return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
+    }
+
+    private static class GetAllChatsRequest extends org.telegram.tgnet.TLObject {
+        public static final int constructor = 0x875f74be;
+        public ArrayList<Long> except_ids = new ArrayList<>();
+
+        @Override
+        public org.telegram.tgnet.TLObject deserializeResponse(org.telegram.tgnet.InputSerializedData stream, int constructor, boolean exception) {
+            return TLGen_messages_Chats.TLdeserialize(stream, constructor, exception);
+        }
+
+        @Override
+        public void serializeToStream(org.telegram.tgnet.OutputSerializedData stream) {
+            stream.writeInt32(constructor);
+            org.telegram.tgnet.Vector.serializeLong(stream, except_ids);
+        }
     }
 }

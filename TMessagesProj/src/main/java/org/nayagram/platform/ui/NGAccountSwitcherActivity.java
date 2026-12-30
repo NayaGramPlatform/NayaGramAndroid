@@ -1,5 +1,7 @@
 package org.nayagram.platform.ui;
 
+
+import org.telegram.tlgen.*;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -133,7 +135,7 @@ public class NGAccountSwitcherActivity extends BaseFragment {
         for (int a = 0; a < UserConfig.MAX_ACCOUNT_COUNT; a++) {
             if (!org.nayagram.platform.security.NGHiddenAccounts.isListed(a)) continue;
             final int accountIndex = a;
-            TLRPC.User user = UserConfig.getInstance(a).getCurrentUser();
+            TLGen_User user = UserConfig.getInstance(a).getCurrentUser();
 
             LinearLayout row = new LinearLayout(context);
             row.setOrientation(LinearLayout.HORIZONTAL);

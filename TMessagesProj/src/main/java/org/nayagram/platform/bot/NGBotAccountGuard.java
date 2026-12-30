@@ -1,5 +1,7 @@
 package org.nayagram.platform.bot;
 
+
+import org.telegram.tlgen.*;
 import android.content.Context;
 import android.widget.Toast;
 import org.telegram.messenger.UserConfig;
@@ -12,11 +14,11 @@ import org.telegram.tgnet.TLRPC;
 public class NGBotAccountGuard {
 
     public static boolean isCurrentAccountBot(int currentAccount) {
-        TLRPC.User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
+        TLGen_User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
         return currentUser != null && currentUser.bot;
     }
 
-    public static String getSafePhoneNumber(TLRPC.User user) {
+    public static String getSafePhoneNumber(TLGen_User user) {
         if (user == null || user.phone == null || user.phone.trim().isEmpty()) {
             return user != null && user.bot ? "Bot Account (No Phone)" : "";
         }

@@ -34,6 +34,7 @@ import org.telegram.messenger.Utilities;
 import org.telegram.messenger.browser.Browser;
 import org.telegram.tgnet.TLRPC;
 import org.telegram.tgnet.tl.TL_stars;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.AnimatedEmojiDrawable;
@@ -47,6 +48,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.function.IntSupplier;
 
 /**
  * Exact Android port of official Telegram-iOS 3D orbital profile gift drops:
@@ -342,6 +344,21 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         // 3D liquid orbital bubbles are always active in NayaGram
     }
 
+    public interface LensBackground {
+        void draw(Canvas canvas);
+    }
+
+    private IntSupplier clubColor;
+    private LensBackground lensBackground;
+
+    public void setClubColor(IntSupplier clubColor) {
+        this.clubColor = clubColor;
+    }
+
+    public void setLensBackground(LensBackground background) {
+        this.lensBackground = background;
+    }
+
     public boolean isInSpinArea(float x, float y) {
         return isInCarouselZone(x, y);
     }
@@ -574,7 +591,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
             id = gift.id;
             document = gift.getDocument();
             documentId = document == null ? 0 : document.id;
-            final TL_stars.starGiftAttributeBackdrop backdrop = findAttribute(gift.attributes, TL_stars.starGiftAttributeBackdrop.class);
+            final TLGen_StarGiftAttribute_starGiftAttributeBackdrop backdrop = findAttribute(gift.attributes, TLGen_StarGiftAttribute_starGiftAttributeBackdrop.class);
             color = backdrop != null ? (backdrop.center_color | 0xFF000000) : 0xFF64B5F6;
             edgeColor = backdrop != null ? (backdrop.edge_color | 0xFF000000) : color;
             glassColor = brightenGlassTint(color, 0.48f, 0.90f);
@@ -838,10 +855,10 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
 
         final TLRPC.EmojiStatus emojiStatus;
         if (dialogId >= 0) {
-            final TLRPC.User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
+            final TLGen_User user = MessagesController.getInstance(currentAccount).getUser(dialogId);
             emojiStatus = user != null ? user.emoji_status : null;
         } else {
-            final TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
+            final TLGen_Chat chat = MessagesController.getInstance(currentAccount).getChat(-dialogId);
             emojiStatus = chat != null ? chat.emoji_status : null;
         }
         if (emojiStatus instanceof TLRPC.TL_emojiStatusCollectible) {
@@ -851,7 +868,7 @@ public class ProfileGiftsView extends View implements NotificationCenter.Notific
         list = StarsController.getInstance(currentAccount).getProfileGiftsList(dialogId);
         if (list != null) {
             for (int i = 0; i < list.gifts.size(); i++) {
-                final TL_stars.SavedStarGift savedGift = list.gifts.get(i);
+                final TLGen_SavedStarGift savedGift = list.gifts.get(i);
                 if (!savedGift.unsaved && savedGift.pinned_to_top && savedGift.gift instanceof TL_stars.TL_starGiftUnique) {
                     final Gift gift = new Gift((TL_stars.TL_starGiftUnique) savedGift.gift);
                     if (!giftIds.contains(gift.id)) {

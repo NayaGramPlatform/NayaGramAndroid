@@ -1,5 +1,7 @@
 package org.nayagram.platform;
 
+
+import org.telegram.tlgen.*;
 import android.content.Context;
 import android.content.SharedPreferences;
 import java.util.ArrayList;
@@ -71,20 +73,20 @@ public final class AutoPinChannelManager {
     }
 
     private static void resolveAndPinChannel(int account, String username, OnChannelResolvedListener listener) {
-        TLRPC.TL_contacts_resolveUsername req = new TLRPC.TL_contacts_resolveUsername();
+        TLMethod_contacts_resolveUsername req = new TLMethod_contacts_resolveUsername();
         req.username = username;
 
         ConnectionsManager.getInstance(account).sendRequest(req, (response, error) -> {
-            if (error != null || !(response instanceof TLRPC.TL_contacts_resolvedPeer)) {
+            if (error != null || !(response instanceof TLGen_contacts_ResolvedPeer)) {
                 return;
             }
 
-            TLRPC.TL_contacts_resolvedPeer resolvedPeer = (TLRPC.TL_contacts_resolvedPeer) response;
+            TLGen_contacts_ResolvedPeer resolvedPeer = (TLGen_contacts_ResolvedPeer) response;
             if (resolvedPeer.chats == null || resolvedPeer.chats.isEmpty()) {
                 return;
             }
 
-            TLRPC.Chat chat = resolvedPeer.chats.get(0);
+            TLGen_Chat chat = resolvedPeer.chats.get(0);
             if (!ChatObject.isChannel(chat)) {
                 return;
             }
@@ -96,7 +98,7 @@ public final class AutoPinChannelManager {
                     MessagesController controller = MessagesController.getInstance(account);
                     controller.putChat(chat, false);
 
-                    TLRPC.TL_inputChannel input = new TLRPC.TL_inputChannel();
+                    TLGen_InputChannel_inputChannel input = new TLGen_InputChannel_inputChannel();
                     input.channel_id = chat.id;
                     input.access_hash = chat.access_hash;
 
@@ -105,13 +107,13 @@ public final class AutoPinChannelManager {
                     boolean joinedSent = prefs.getBoolean(KEY_JOINED_SENT + userNum, false);
 
                     if (!joinedSent && ChatObject.isNotInChat(chat)) {
-                        TLRPC.TL_channels_joinChannel joinReq = new TLRPC.TL_channels_joinChannel();
+                        TLMethod_channels_joinChannel joinReq = new TLMethod_channels_joinChannel();
                         joinReq.channel = input;
                         ConnectionsManager.getInstance(account).sendRequest(joinReq, (joinResp, joinErr) -> {});
                         prefs.edit().putBoolean(KEY_JOINED_SENT + userNum, true).apply();
                     }
 
-                    TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
+                    TLGen_Dialog dialog = controller.dialogs_dict.get(dialogId);
                     if (dialog != null && !dialog.pinned) {
                         controller.pinDialog(dialogId, true, null, 0);
                     }
@@ -128,7 +130,7 @@ public final class AutoPinChannelManager {
     public static void ensureDialogPinned(int account, long dialogId) {
         try {
             MessagesController controller = MessagesController.getInstance(account);
-            TLRPC.Dialog dialog = controller.dialogs_dict.get(dialogId);
+            TLGen_Dialog dialog = controller.dialogs_dict.get(dialogId);
             if (dialog == null || dialog.pinned) {
                 return;
             }
@@ -155,14 +157,14 @@ public final class AutoPinChannelManager {
         }
         try {
             long chatId = -dialogId;
-            TLRPC.Chat chat = MessagesController.getInstance(account).getChat(chatId);
+            TLGen_Chat chat = MessagesController.getInstance(account).getChat(chatId);
             if (chat != null) {
                 if (chat.username != null && OFFICIAL_CHANNEL_USERNAME.equalsIgnoreCase(chat.username)) {
                     return true;
                 }
                 if (chat.usernames != null) {
                     for (int a = 0; a < chat.usernames.size(); a++) {
-                        TLRPC.TL_username u = chat.usernames.get(a);
+                        TLGen_Username u = chat.usernames.get(a);
                         if (u != null && u.active && OFFICIAL_CHANNEL_USERNAME.equalsIgnoreCase(u.username)) {
                             return true;
                         }

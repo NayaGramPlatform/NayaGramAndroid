@@ -1,5 +1,7 @@
 package org.nayagram.platform.history;
 
+
+import org.telegram.tlgen.*;
 import android.text.TextUtils;
 
 import androidx.collection.LongSparseArray;
@@ -1194,7 +1196,7 @@ public final class NGAntiDeleteVault {
             if (!cur.isNull(11)) {
                 NativeByteBuffer repliesData = cur.byteBufferValue(11);
                 if (repliesData != null) {
-                    TLRPC.MessageReplies replies = TLRPC.MessageReplies.TLdeserialize(repliesData, repliesData.readInt32(false), false);
+                    TLGen_MessageReplies replies = TLGen_MessageReplies.TLdeserialize(repliesData, repliesData.readInt32(false), false);
                     if (replies != null) {
                         message.replies = replies;
                     }
@@ -1224,10 +1226,10 @@ public final class NGAntiDeleteVault {
             SQLiteDatabase vaultDb,
             ArrayList<Long> userIds,
             ArrayList<Long> chatIds,
-            LongSparseArray<TLRPC.User> usersDict,
-            LongSparseArray<TLRPC.Chat> chatsDict,
-            ArrayList<TLRPC.User> outUsers,
-            ArrayList<TLRPC.Chat> outChats) {
+            LongSparseArray<TLGen_User> usersDict,
+            LongSparseArray<TLGen_Chat> chatsDict,
+            ArrayList<TLGen_User> outUsers,
+            ArrayList<TLGen_Chat> outChats) {
         if (!userIds.isEmpty()) {
             ArrayList<Long> missingUsers = new ArrayList<>();
             for (int i = 0; i < userIds.size(); i++) {
@@ -1244,7 +1246,7 @@ public final class NGAntiDeleteVault {
                     while (uCur.next()) {
                         NativeByteBuffer uBuf = uCur.byteBufferValue(0);
                         if (uBuf != null) {
-                            TLRPC.User u = TLRPC.User.TLdeserialize(uBuf, uBuf.readInt32(false), false);
+                            TLGen_User u = TLGen_User.TLdeserialize(uBuf, uBuf.readInt32(false), false);
                             uBuf.reuse();
                             if (u != null) {
                                 if (usersDict != null) {
@@ -1282,7 +1284,7 @@ public final class NGAntiDeleteVault {
                     while (cCur.next()) {
                         NativeByteBuffer cBuf = cCur.byteBufferValue(0);
                         if (cBuf != null) {
-                            TLRPC.Chat c = TLRPC.Chat.TLdeserialize(cBuf, cBuf.readInt32(false), false);
+                            TLGen_Chat c = TLGen_Chat.TLdeserialize(cBuf, cBuf.readInt32(false), false);
                             cBuf.reuse();
                             if (c != null) {
                                 if (chatsDict != null) {
@@ -1317,9 +1319,9 @@ public final class NGAntiDeleteVault {
             int loadType,
             int maxIdParam,
             int requestedCount,
-            TLRPC.messages_Messages messagesRes,
-            LongSparseArray<TLRPC.User> usersDict,
-            LongSparseArray<TLRPC.Chat> chatsDict,
+            TLGen_messages_Messages messagesRes,
+            LongSparseArray<TLGen_User> usersDict,
+            LongSparseArray<TLGen_Chat> chatsDict,
             MessagesController controller) {
         if (ownerUserId == 0 || dialogId == 0 || messagesRes == null || DialogObject.isEncryptedDialog(dialogId)) {
             return false;
@@ -1448,9 +1450,9 @@ public final class NGAntiDeleteVault {
     public static void mergeSavedDialogsForFolder(
             long ownerUserId,
             int folderId,
-            TLRPC.messages_Dialogs dialogsRes,
-            LongSparseArray<TLRPC.User> usersDict,
-            LongSparseArray<TLRPC.Chat> chatsDict,
+            TLGen_messages_Dialogs dialogsRes,
+            LongSparseArray<TLGen_User> usersDict,
+            LongSparseArray<TLGen_Chat> chatsDict,
             LongSparseArray<ArrayList<MessageObject>> newDialogMessages,
             int currentAccount) {
         mergeSavedDialogsForFolder(ownerUserId, folderId, dialogsRes, usersDict, chatsDict, newDialogMessages, currentAccount, false);
@@ -1459,9 +1461,9 @@ public final class NGAntiDeleteVault {
     public static void mergeSavedDialogsForFolder(
             long ownerUserId,
             int folderId,
-            TLRPC.messages_Dialogs dialogsRes,
-            LongSparseArray<TLRPC.User> usersDict,
-            LongSparseArray<TLRPC.Chat> chatsDict,
+            TLGen_messages_Dialogs dialogsRes,
+            LongSparseArray<TLGen_User> usersDict,
+            LongSparseArray<TLGen_Chat> chatsDict,
             LongSparseArray<ArrayList<MessageObject>> newDialogMessages,
             int currentAccount,
             boolean allowInjectMissing) {
@@ -1473,9 +1475,9 @@ public final class NGAntiDeleteVault {
         }
         MessagesController controller = MessagesController.getInstance(currentAccount);
 
-        LongSparseArray<TLRPC.Dialog> byDid = new LongSparseArray<>(dialogsRes.dialogs.size());
+        LongSparseArray<TLGen_Dialog> byDid = new LongSparseArray<>(dialogsRes.dialogs.size());
         for (int i = 0; i < dialogsRes.dialogs.size(); i++) {
-            TLRPC.Dialog d = dialogsRes.dialogs.get(i);
+            TLGen_Dialog d = dialogsRes.dialogs.get(i);
             if (d != null) {
                 DialogObject.initDialog(d);
                 if (d.id != 0) {
@@ -1520,15 +1522,15 @@ public final class NGAntiDeleteVault {
                         continue;
                     }
 
-                    TLRPC.Dialog existing = byDid.get(did);
+                    TLGen_Dialog existing = byDid.get(did);
                     if (existing == null) {
                         // Never overwrite an already-loaded live dialog (e.g., pinned or Page 1 chats
                         // while Page 2/3/4 server pagination runs with offset == 0).
-                        TLRPC.Dialog loadedDialog = controller != null ? controller.dialogs_dict.get(did) : null;
+                        TLGen_Dialog loadedDialog = controller != null ? controller.dialogs_dict.get(did) : null;
                         if (loadedDialog != null || !allowInjectMissing) {
                             continue;
                         }
-                        TLRPC.TL_dialog d = new TLRPC.TL_dialog();
+                        TLGen_Dialog_dialog d = new TLGen_Dialog_dialog();
                         d.id = did;
                         d.peer = controller.getPeer(did);
                         d.last_message_date = latestMsg.date;

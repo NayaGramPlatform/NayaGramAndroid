@@ -1,5 +1,7 @@
 package org.nayagram.platform;
 
+
+import org.telegram.tlgen.*;
 import org.telegram.tgnet.TLRPC;
 
 import java.util.Locale;
@@ -17,7 +19,7 @@ public final class NayaGramLinkPreview {
     private NayaGramLinkPreview() {
     }
 
-    public static void apply(TLRPC.WebPage page) {
+    public static void apply(TLGen_WebPage page) {
         if (page == null || !isOfficialLink(page)) {
             return;
         }
@@ -33,7 +35,7 @@ public final class NayaGramLinkPreview {
         }
     }
 
-    static boolean isOfficialLink(TLRPC.WebPage page) {
+    static boolean isOfficialLink(TLGen_WebPage page) {
         if (page.type != null && (page.type.startsWith("telegram_") || "telegram".equalsIgnoreCase(page.type))) {
             return true;
         }

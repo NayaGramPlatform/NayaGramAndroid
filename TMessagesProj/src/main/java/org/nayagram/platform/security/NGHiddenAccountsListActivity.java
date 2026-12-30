@@ -1,5 +1,7 @@
 package org.nayagram.platform.security;
 
+
+import org.telegram.tlgen.*;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.PorterDuff;
@@ -256,7 +258,7 @@ public class NGHiddenAccountsListActivity extends UniversalFragment implements N
 
     private View buildHiddenAccountCard(Context ctx, int account) {
         boolean isDark = Theme.isCurrentThemeDark();
-        TLRPC.User user = UserConfig.getInstance(account).getCurrentUser();
+        TLGen_User user = UserConfig.getInstance(account).getCurrentUser();
 
         LinearLayout outer = new LinearLayout(ctx);
         outer.setOrientation(LinearLayout.VERTICAL);

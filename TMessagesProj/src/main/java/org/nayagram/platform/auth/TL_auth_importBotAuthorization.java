@@ -1,5 +1,7 @@
 package org.nayagram.platform.auth;
 
+
+import org.telegram.tlgen.*;
 import org.telegram.tgnet.InputSerializedData;
 import org.telegram.tgnet.OutputSerializedData;
 import org.telegram.tgnet.TLObject;
@@ -20,11 +22,11 @@ public class TL_auth_importBotAuthorization extends TLObject {
     @Override
     public TLObject deserializeResponse(InputSerializedData stream, int constructor, boolean exception) {
         if (constructor == 0xcd050916 || constructor == 0x2ea2c0d4 || constructor == 0x33fb7bb8) {
-            TLRPC.TL_auth_authorization auth = new TLRPC.TL_auth_authorization();
+            TLGen_auth_Authorization_authorization auth = new TLGen_auth_Authorization_authorization();
             auth.readParams(stream, exception);
             return auth;
         }
-        return TLRPC.auth_Authorization.TLdeserialize(stream, constructor, exception);
+        return TLGen_auth_Authorization.TLdeserialize(stream, constructor, exception);
     }
 
     @Override

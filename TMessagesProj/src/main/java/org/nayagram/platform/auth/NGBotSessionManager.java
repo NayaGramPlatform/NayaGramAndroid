@@ -1,5 +1,7 @@
 package org.nayagram.platform.auth;
 
+
+import org.telegram.tlgen.*;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.os.Build;
@@ -63,10 +65,10 @@ public class NGBotSessionManager {
 
     public static class CachedSession {
         public final String token;
-        public final TLRPC.User user;
+        public final TLGen_User user;
         public final long loginTime;
 
-        public CachedSession(String token, TLRPC.User user, long loginTime) {
+        public CachedSession(String token, TLGen_User user, long loginTime) {
             this.token = token;
             this.user = user;
             this.loginTime = loginTime;
@@ -266,7 +268,7 @@ public class NGBotSessionManager {
     /**
      * Stores bot authentication data with authenticated encryption.
      */
-    public static void saveBotSession(int currentAccount, String token, TLRPC.User botUser) {
+    public static void saveBotSession(int currentAccount, String token, TLGen_User botUser) {
         SharedPreferences prefs = getPrefs(currentAccount);
         if (prefs == null || token == null) {
             return;
@@ -338,7 +340,7 @@ public class NGBotSessionManager {
             String token = new String(decrypted, StandardCharsets.UTF_8);
 
             // Populate in-memory cache
-            TLRPC.User user = loadBotUserFromPrefs(prefs);
+            TLGen_User user = loadBotUserFromPrefs(prefs);
             long loginTime = prefs.getLong(KEY_LOGIN_TIME, 0);
             memoryCache.put(currentAccount, new CachedSession(token, user, loginTime));
 
@@ -357,9 +359,9 @@ public class NGBotSessionManager {
     }
 
     /**
-     * Returns the restored TLRPC.User object for the authenticated bot.
+     * Returns the restored TLGen_User object for the authenticated bot.
      */
-    public static TLRPC.User getBotUser(int currentAccount) {
+    public static TLGen_User getBotUser(int currentAccount) {
         CachedSession cached = memoryCache.get(currentAccount);
         if (cached != null && cached.user != null) {
             return cached.user;
@@ -368,7 +370,7 @@ public class NGBotSessionManager {
         if (prefs == null || !prefs.getBoolean(KEY_IS_BOT, false)) {
             return null;
         }
-        TLRPC.User user = loadBotUserFromPrefs(prefs);
+        TLGen_User user = loadBotUserFromPrefs(prefs);
         if (user != null) {
             String token = getBotToken(currentAccount);
             if (token != null) {
@@ -378,12 +380,12 @@ public class NGBotSessionManager {
         return user;
     }
 
-    private static TLRPC.User loadBotUserFromPrefs(SharedPreferences prefs) {
+    private static TLGen_User loadBotUserFromPrefs(SharedPreferences prefs) {
         long botId = prefs.getLong(KEY_BOT_ID, 0);
         if (botId <= 0) {
             return null;
         }
-        TLRPC.TL_user user = new TLRPC.TL_user();
+        TLGen_User_user user = new TLGen_User_user();
         user.id = botId;
         user.username = prefs.getString(KEY_BOT_USERNAME, "");
         user.first_name = prefs.getString(KEY_BOT_FIRST_NAME, "");

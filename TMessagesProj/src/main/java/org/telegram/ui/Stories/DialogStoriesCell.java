@@ -66,7 +66,7 @@ import org.telegram.messenger.UserObject;
 import org.telegram.messenger.Utilities;
 import org.telegram.tgnet.TLObject;
 import org.telegram.tgnet.TLRPC;
-import org.telegram.tgnet.tl.TL_stories;
+import org.telegram.tlgen.*;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.ActionBarAnimatedSubtitleOverlayContainer;
 import org.telegram.ui.ActionBar.AlertDialog;
@@ -487,7 +487,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         if (!storiesController.hasStories(cell.dialogId) && !storiesController.hasUploadingStories(cell.dialogId)) {
             return;
         }
-        TL_stories.PeerStories userStories = storiesController.getStories(cell.dialogId);
+        TLGen_PeerStories userStories = storiesController.getStories(cell.dialogId);
         long startFromDialogId = cell.dialogId;
         if (globalCancelable != null) {
             globalCancelable.cancel();
@@ -600,7 +600,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
             items.add(new Item(UserConfig.getInstance(currentAccount).getClientUserId()));
         }
 
-        ArrayList<TL_stories.PeerStories> allStories = type == TYPE_ARCHIVE ? storiesController.getHiddenList() : storiesController.getDialogListStories();
+        ArrayList<TLGen_PeerStories> allStories = type == TYPE_ARCHIVE ? storiesController.getHiddenList() : storiesController.getDialogListStories();
         for (int i = 0; i < allStories.size(); i++) {
             long dialogId = DialogObject.getPeerDialogId(allStories.get(i).peer);
             if (dialogId != UserConfig.getInstance(currentAccount).getClientUserId()) {
@@ -1388,7 +1388,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
     public void onResume() {
         storiesController.checkExpiredStories();
         for (int i = 0; i < items.size(); i++) {
-            TL_stories.PeerStories stories = storiesController.getStories(items.get(i).dialogId);
+            TLGen_PeerStories stories = storiesController.getStories(items.get(i).dialogId);
             if (stories != null) {
                 storiesController.preloadUserStories(stories);
             }
@@ -1509,8 +1509,8 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         public boolean isLast;
         public boolean isFirst;
         public StoriesUtilities.EnsureStoryFileLoadedObject cancellable;
-        TLRPC.User user;
-        TLRPC.Chat chat;
+        TLGen_User user;
+        TLGen_Chat chat;
 
         AvatarDrawable avatarDrawable = new AvatarDrawable();
         public ImageReceiver avatarImage = new ImageReceiver(this);
@@ -2213,7 +2213,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
 
     private Drawable premiumStar;
 
-    public void updateStatus(TLRPC.User user, boolean animated) {
+    public void updateStatus(TLGen_User user, boolean animated) {
         if (statusDrawable == null || actionBar == null) {
             return;
         }
@@ -2251,7 +2251,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
         if (titleVerifiedBadgeView == null) {
             return;
         }
-        TLRPC.User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
+        TLGen_User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
         boolean showBadge = org.nayagram.platform.NayaConfig.getInstance().isVerifiedBadgeEnabled() || (currentUser != null && currentUser.verified);
         if (showBadge) {
             if (titleVerifiedBadgeDrawable == null) {
@@ -2318,7 +2318,7 @@ public class DialogStoriesCell extends FrameLayout implements NotificationCenter
             emojiStatusView.setAlpha(titleAlpha);
             emojiStatusView.setVisibility(titleAlpha > 0 ? VISIBLE : GONE);
         }
-        TLRPC.User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
+        TLGen_User currentUser = UserConfig.getInstance(currentAccount).getCurrentUser();
         boolean showVerified = org.nayagram.platform.NayaConfig.getInstance().isVerifiedBadgeEnabled() || (currentUser != null && currentUser.verified);
         if (titleVerifiedBadgeView != null) {
             titleVerifiedBadgeView.setAlpha(titleAlpha);
