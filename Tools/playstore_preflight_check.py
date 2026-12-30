@@ -81,7 +81,7 @@ def run_preflight(repo_dir="."):
                 failures += 1
 
         # Target SDK
-        target_sdk_match = re.search(r"targetSdkVersion\s+(\d+)", gradle_content)
+        target_sdk_match = re.search(r"targetSdk(?:Version)?\s+(\d+)", gradle_content)
         if target_sdk_match:
             target_sdk = int(target_sdk_match.group(1))
             if target_sdk >= 34:

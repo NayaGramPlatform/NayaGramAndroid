@@ -10,8 +10,8 @@ checks = {
         x in source for x in ("SECTION_CHANNELS", "SECTION_GROUPS", "SECTION_BOTS", "SECTION_COMMUNITIES")
     ),
     "loads archived/all-folder dialogs even when main folder is non-empty": (
-        "ArrayList<TLRPC.Dialog> allDialogs = controller.getAllDialogs();" in source
-        and "ArrayList<TLRPC.Dialog> mainDialogs = controller.getDialogs(0);" in source
+        "ArrayList<TLGen_Dialog> allDialogs = controller.getAllDialogs();" in source
+        and "ArrayList<TLGen_Dialog> mainDialogs = controller.getDialogs(0);" in source
     ),
     "avoids duplicate dialogs while merging folders": (
         "mergedDialogIds.add(d.id)" in source
@@ -19,8 +19,8 @@ checks = {
         and "seenUserIds.add(user.id)" in source
     ),
     "community dialog explicitly classified": (
-        "dialog instanceof TLRPC.TL_dialogCommunity" in source
-        and "((TLRPC.TL_dialogCommunity) dialog).community_id" in source
+        "dialog instanceof TLGen_Dialog_dialogCommunity" in source
+        and "((TLGen_Dialog_dialogCommunity) dialog).community_id" in source
     ),
     "community tab distinct from linked chats": (
         '"Communities"' in source and "type = SECTION_COMMUNITIES;" in source

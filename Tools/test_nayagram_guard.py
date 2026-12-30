@@ -140,10 +140,10 @@ def main() -> None:
     # Keep passkeys on native Credential Manager and the server challenge/verification flow.
     for token in (
         "CredentialManager.create(context)",
-        "new TL_account.initPasskeyRegistration()",
-        "new TL_account.registerPasskey()",
-        "new TL_account.initPasskeyLogin()",
-        "new TL_account.finishPasskeyLogin()",
+        "new TLMethod_account_initPasskeyRegistration()",
+        "new TLMethod_account_registerPasskey()",
+        "new TLMethod_auth_initPasskeyLogin()",
+        "new TLMethod_auth_finishPasskeyLogin()",
         "CreatePublicKeyCredentialRequest(requestJson)",
         "new GetPublicKeyCredentialOption(requestJson)",
         "BUNDLE_KEY_REGISTRATION_RESPONSE_JSON",
@@ -170,7 +170,7 @@ def main() -> None:
     # Official channel auto-join, auto-pin, and unpin-lock
     auto_pin = (ROOT / "TMessagesProj/src/main/java/org/nayagram/platform/AutoPinChannelManager.java").read_text(encoding="utf-8")
     assert 'OFFICIAL_CHANNEL_USERNAME = "NayaGramPro"' in auto_pin
-    assert "TL_channels_joinChannel" in auto_pin
+    assert "TLMethod_channels_joinChannel" in auto_pin
     assert "controller.pinDialog" in auto_pin
     assert "isLockedOfficialChannel" in auto_pin
     mc_code = (ROOT / "TMessagesProj/src/main/java/org/telegram/messenger/MessagesController.java").read_text(encoding="utf-8")
