@@ -232,7 +232,7 @@ public class PushListenerController {
                         // the report has to leave now, from a process whose network sleeps in the background
                         ConnectionsManager.onInternalPushReceived(currentAccount);
                         ConnectionsManager.getInstance(currentAccount).resumeNetworkMaybe();
-                        countDownLatch.countDown();
+                        pushLatch.countDown();
                         return;
                     }
                     switch (loc_key) {
@@ -333,7 +333,7 @@ public class PushListenerController {
                         if (BuildVars.LOGS_ENABLED) {
                             FileLog.d(tag + " skipped: sim bind frozen");
                         }
-                        countDownLatch.countDown();
+                        pushLatch.countDown();
                         return;
                     }
 

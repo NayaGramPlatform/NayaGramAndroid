@@ -3559,12 +3559,12 @@ public class StarsController {
                     bytes = null;
                 }
                 if (bytes == null) return;
-                TL_stars.TL_payments_savedStarGifts parsed = null;
+                TLGen_payments_SavedStarGifts parsed = null;
                 org.telegram.tgnet.SerializedData in = null;
                 try {
                     in = new org.telegram.tgnet.SerializedData(bytes);
                     int constructor = in.readInt32(false);
-                    parsed = TL_stars.TL_payments_savedStarGifts.TLdeserialize(in, constructor, false);
+                    parsed = TLGen_payments_SavedStarGifts.TLdeserialize(in, constructor, false);
                 } catch (Throwable ignored) {
                     parsed = null;
                 } finally {
@@ -3573,7 +3573,7 @@ public class StarsController {
                     }
                 }
                 if (parsed == null || parsed.gifts == null || parsed.gifts.isEmpty()) return;
-                final TL_stars.TL_payments_savedStarGifts cached = parsed;
+                final TLGen_payments_SavedStarGifts cached = parsed;
                 AndroidUtilities.runOnUIThread(() -> {
                     if (!gifts.isEmpty()) return;
                     try {
@@ -3593,7 +3593,7 @@ public class StarsController {
             });
         }
 
-        private void saveOfflineCacheAsync(final TL_stars.TL_payments_savedStarGifts rez) {
+        private void saveOfflineCacheAsync(final TLGen_payments_SavedStarGifts rez) {
             if (rez == null) return;
             final java.io.File cacheFile = getOfflineCacheFile();
             if (cacheFile == null) return;

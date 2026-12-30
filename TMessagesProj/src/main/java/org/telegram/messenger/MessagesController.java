@@ -10320,9 +10320,35 @@ public class MessagesController extends BaseController implements NotificationCe
             }
             // Persist strictly pure server messages so MessagesStorage.closeHolesInTable only closes the real server page
             // and never wipes out holes containing real undeleted messages between injected Vault messages.
-            TLGen_messages_Messages_messages serverOnlyRes = new TLGen_messages_Messages_messages();
+            TLGen_messages_Messages serverOnlyRes;
+            if (messagesRes instanceof TLGen_messages_Messages_messagesSlice) {
+                TLGen_messages_Messages_messagesSlice src = (TLGen_messages_Messages_messagesSlice) messagesRes;
+                TLGen_messages_Messages_messagesSlice dst = new TLGen_messages_Messages_messagesSlice();
+                dst.inexact = src.inexact;
+                if (src.topics != null) {
+                    dst.topics.addAll(src.topics);
+                }
+                dst.search_flood = src.search_flood;
+                dst.animatedEmoji = src.animatedEmoji;
+                serverOnlyRes = dst;
+            } else if (messagesRes instanceof TLGen_messages_Messages_channelMessages) {
+                TLGen_messages_Messages_channelMessages src = (TLGen_messages_Messages_channelMessages) messagesRes;
+                TLGen_messages_Messages_channelMessages dst = new TLGen_messages_Messages_channelMessages();
+                if (src.topics != null) {
+                    dst.topics.addAll(src.topics);
+                }
+                serverOnlyRes = dst;
+            } else {
+                TLGen_messages_Messages_messages dst = new TLGen_messages_Messages_messages();
+                if (messagesRes instanceof TLGen_messages_Messages_messages) {
+                    TLGen_messages_Messages_messages src = (TLGen_messages_Messages_messages) messagesRes;
+                    if (src.topics != null) {
+                        dst.topics.addAll(src.topics);
+                    }
+                }
+                serverOnlyRes = dst;
+            }
             serverOnlyRes.flags = messagesRes.flags;
-            serverOnlyRes.inexact = messagesRes.inexact;
             serverOnlyRes.count = messagesRes.count;
             serverOnlyRes.pts = messagesRes.pts;
             serverOnlyRes.next_rate = messagesRes.next_rate;
@@ -10330,7 +10356,6 @@ public class MessagesController extends BaseController implements NotificationCe
             serverOnlyRes.messages.addAll(messagesRes.messages);
             serverOnlyRes.users.addAll(messagesRes.users);
             serverOnlyRes.chats.addAll(messagesRes.chats);
-            serverOnlyRes.topics.addAll(messagesRes.topics);
             if (threadMessageId == 0 || isTopic || mode == ChatActivity.MODE_SUGGESTIONS || mode == ChatActivity.MODE_SAVED || mode == ChatActivity.MODE_QUICK_REPLIES || mode == ChatActivity.MODE_WELCOME_MESSAGES) {
                 getMessagesStorage().putMessages(serverOnlyRes, dialogId, load_type, max_id, createDialog, mode, threadMessageId);
             }

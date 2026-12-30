@@ -280,6 +280,12 @@ public class TL_bots {
         public boolean bot_to_bot_communication_mode;
         public String callback_mode;
 
+        @Override
+        public String getName() {
+            return "bots.setBotSettings";
+        }
+
+        @Override
         public TLGen_User deserializeResponseT(InputSerializedData stream, int constructor, boolean exception) {
             return TLGen_User.TLdeserialize(stream, constructor, exception);
         }

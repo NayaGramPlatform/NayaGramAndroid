@@ -3135,9 +3135,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                 if (sharedMediaLayout != null && sharedMediaLayout.isInFastScroll() && sharedMediaLayout.isPinnedToTop()) {
                     return sharedMediaLayout.dispatchFastScrollEvent(ev);
                 }
-                if (sharedMediaLayout != null && sharedMediaLayout.checkPinchToZoom(ev)) {
-                    return true;
-                }
                 return super.dispatchTouchEvent(ev);
             }
 
@@ -5764,11 +5761,6 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
             @Override
             public void setTextColor(int color) {
                 onlineTextColor = color;
-                // on the coloured background light, as the name: the peer's colours of the old header aren't seen on it
-                final float light = contentLight * getBackdropProgress();
-                if (light > 0f) {
-                    color = ColorUtils.blendARGB(color, 0xFFFFFFFF, light);
-                }
                 final int premiumBlurColor = Theme.isCurrentThemeDark()
                         ? (isOnline[0] ? 0xFF38BDF8 : 0xFFE0F2FE)
                         : (isOnline[0] ? 0xFF007AFF : 0xFF1D4ED8);
@@ -12864,7 +12856,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
      * pure luminous white on colored headers, rich ocean cyan-teal on light headers, luminous aqua cyan on dark headers.
      */
     private int getNayaIdDcColor() {
-        final float colored = (peerColor != null || hasCustomPhoto) ? 1.0f : Utilities.clamp01(contentLight * getBackdropProgress());
+        final float colored = (peerColor != null || hasCustomPhoto) ? 1.0f : 0f;
         final boolean isDark = Theme.isCurrentThemeDark();
         final int plainColor = isDark ? 0xFF67E8F9 : 0xFF0E7490;
         final int color = colored > 0.05f ? ColorUtils.blendARGB(plainColor, 0xFFFFFFFF, colored) : plainColor;

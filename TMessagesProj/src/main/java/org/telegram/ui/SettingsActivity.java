@@ -1002,7 +1002,7 @@ public class SettingsActivity extends BaseFragment implements NotificationCenter
                 presentSettingFragment(new ThemeActivity(ThemeActivity.THEME_TYPE_BASIC));
                 break;
             case 107:
-                presentSettingFragment(new DataUsageActivity());
+                presentSettingFragment(new DataUsage2Activity());
                 break;
             case 1:
                 presentSettingFragment(new UserInfoActivity());

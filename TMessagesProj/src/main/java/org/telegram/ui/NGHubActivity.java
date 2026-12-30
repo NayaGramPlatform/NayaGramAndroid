@@ -1795,12 +1795,17 @@ public class NGHubActivity extends BaseFragment implements NotificationCenter.No
         return new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f);
     }
 
-    private static class GetAllChatsRequest extends org.telegram.tgnet.TLObject {
+    private static class GetAllChatsRequest extends org.telegram.tgnet.TLMethod<TLGen_messages_Chats> {
         public static final int constructor = 0x875f74be;
         public ArrayList<Long> except_ids = new ArrayList<>();
 
         @Override
-        public org.telegram.tgnet.TLObject deserializeResponse(org.telegram.tgnet.InputSerializedData stream, int constructor, boolean exception) {
+        public String getName() {
+            return "messages.getAllChats";
+        }
+
+        @Override
+        public TLGen_messages_Chats deserializeResponseT(org.telegram.tgnet.InputSerializedData stream, int constructor, boolean exception) {
             return TLGen_messages_Chats.TLdeserialize(stream, constructor, exception);
         }
 
